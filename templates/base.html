@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!-- base.html - The shared layout of every page: the CSS (design) and the sidebar.
+     chat.html, translate.html and quiz.html "extend" this file and only fill in
+     the "content" block at the bottom, so the design lives in ONE place. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Makes the page fit on mobile screens -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBot</title>
+    <!-- Fonts from Google: one for the page, two for Urdu and Arabic text -->
+    <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=Noto+Nastaliq+Urdu&family=Noto+Naskh+Arabic&display=swap" rel="stylesheet">
+
+    <style>
+        /* =====================================================
+           COLOURS: change any colour of the website here
+           ===================================================== */
+        :root {
+            --sidebar-color: #16233a;     /* left sidebar and your chat messages */
+            --background-color: #f3f6f5;  /* page background */
+            --card-color: #ffffff;        /* boxes, inputs, questions */
+            --border-color: #dce3e1;      /* lines around boxes */
+            --text-color: #16233a;        /* normal text */
+            --grey-text: #5d6b79;         /* small grey text */
+            --button-color: #0e7c66;      /* buttons and highlights */
+            --button-hover: #0a6252;      /* button when the mouse is on it */
+            --light-green: #e3f2ee;       /* chosen quiz answer, bot icon */
+            --score-color: #e3a13a;       /* quiz score */
+            --error-color: #c2410c;       /* error messages, wrong answers */
+        }
+
+        /* ---------- Whole page ---------- */
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Schibsted Grotesk", Arial, sans-serif;
+            font-size: 16px;
+            color: var(--text-color);
+            background: var(--background-color);
+        }
+        h1, h2, p { margin: 0; }
+        input, select, textarea, button { font: inherit; }
+        input, select, textarea {
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--card-color);
+        }
+
+        /* ---------- Layout: sidebar on the left, page on the right ---------- */
+        .app { display: flex; min-height: 100vh; }
+
+        .sidebar {
+            width: 240px;
+            padding: 24px 16px;
+            background: var(--sidebar-color);
+            color: white;
+        }
+        .brand { font-size: 20px; font-weight: 700; margin-bottom: 28px; }
+        .sidebar a {
+            display: block;
+            padding: 10px 14px;
+            margin-bottom: 4px;
+            border-radius: 10px;
+            color: white;
+            text-decoration: none;
+        }
+        .sidebar a:hover, .sidebar a.active { background: rgba(255, 255, 255, 0.12); }
+        .sidebar a.active { border-left: 3px solid var(--button-color); }
+
+        .page { flex: 1; padding: 32px 40px; max-width: 1000px; }
+        .page-title { font-size: 30px; font-weight: 700; }
+        .page-subtitle { color: var(--grey-text); margin: 4px 0 24px; }
+        .section-title { font-size: 18px; margin: 28px 0 12px; }
+
+        /* ---------- Buttons ---------- */
+        .btn {
+            display: inline-block;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 999px;
+            background: var(--button-color);
+            color: white;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .btn:hover { background: var(--button-hover); }
+        .btn-light { background: var(--card-color); color: var(--text-color); border: 1px solid var(--border-color); }
+        .btn-light:hover { background: var(--background-color); }
+
+        /* ---------- Small texts ---------- */
+        .note { color: var(--grey-text); font-size: 14px; }
+        .error { color: var(--error-color); }
+
+        /* ---------- Chat page ---------- */
+        .chat-page { display: flex; flex-direction: column; height: calc(100vh - 64px); }
+        .chat-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .chat-box {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column-reverse;   /* newest message stays at the bottom */
+            gap: 16px;
+            padding-bottom: 20px;
+        }
+        .message { max-width: 80%; white-space: pre-wrap; line-height: 1.6; }
+        .message.user {
+            align-self: flex-end;
+            padding: 10px 16px;
+            border-radius: 18px;
+            background: var(--sidebar-color);
+            color: white;
+        }
+        .message.bot { align-self: flex-start; padding-left: 12px; border-left: 3px solid var(--button-color); }
+        .message.error { border-left-color: var(--error-color); }
+        .chat-form {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: var(--card-color);
+        }
+        .chat-form input { flex: 1; border: none; outline: none; }
+
+        /* ---------- Translator page ---------- */
+        .card {
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            background: var(--card-color);
+        }
+        .two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .two-columns textarea { height: 200px; font-size: 18px; resize: vertical; }
+        .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .history { padding-left: 20px; }
+        .history li { padding: 6px 0; }
+        /* Special fonts for Urdu and Arabic */
+        .urdu { font-family: "Noto Nastaliq Urdu", serif; line-height: 2.2; }
+        .arabic { font-family: "Noto Naskh Arabic", serif; }
+
+        /* ---------- Quiz page ---------- */
+        .quiz-layout { display: grid; grid-template-columns: 1fr 240px; gap: 32px; align-items: start; }
+        .quiz-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .quiz-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+        .quiz-form .wide { grid-column: 1 / 3; }
+        .question { margin-bottom: 16px; }
+        .question p { font-weight: 600; margin-bottom: 8px; }
+        .option {
+            display: block;
+            padding: 10px 14px;
+            margin-top: 6px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .option:has(input:checked) { border-color: var(--button-color); background: var(--light-green); }
+        .score { font-size: 40px; font-weight: 700; color: var(--score-color); margin-bottom: 16px; }
+        .right { color: var(--button-color); font-weight: 600; }
+        .wrong { color: var(--error-color); font-weight: 600; }
+
+        /* ---------- Phones: sidebar goes on top, columns stack ---------- */
+        @media (max-width: 800px) {
+            .app { flex-direction: column; }
+            .sidebar { width: auto; display: flex; gap: 8px; align-items: center; }
+            .brand { margin: 0 12px 0 0; }
+            .page { padding: 20px 16px; }
+            .chat-page { height: calc(100vh - 120px); }
+            .two-columns, .quiz-layout, .quiz-form { grid-template-columns: 1fr; }
+            .quiz-form .wide { grid-column: auto; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <!-- Sidebar: the link of the page you are on gets the "active" class -->
+    <nav class="sidebar">
+        <div class="brand">SmartBot</div>
+        <a href="/chat" class="{% if request.path == '/chat' %}active{% endif %}">Chat</a>
+        <a href="/translate" class="{% if request.path == '/translate' %}active{% endif %}">Translator</a>
+        <a href="/quiz" class="{% if request.path.startswith('/quiz') %}active{% endif %}">Quiz</a>
+    </nav>
+
+    <!-- Each page puts its own content here -->
+    <main class="page">
+        {% block content %}{% endblock %}
+    </main>
+
+</div>
+</body>
+</html>

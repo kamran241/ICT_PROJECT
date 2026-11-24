@@ -1,0 +1,91 @@
+{# quiz.html - MODULE 3: Quiz page. It uses the layout and design from base.html.
+     It shows one of three steps:
+       1. the settings form      (no questions yet)
+       2. the questions          (when "questions" is given)
+       3. the results            (when "result" is given) #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">Quiz</h1>
+<p class="page-subtitle">Pick any topic and SmartBot writes a multiple-choice quiz for you.</p>
+
+<div class="quiz-layout">
+    <div>
+    {% if result %}
+        <!-- Step 3: the results -->
+        <p class="score">Your score: {{ result.score }} / {{ result.total }}</p>
+        {% for q in questions %}
+            {% set r = result.results[loop.index0] %}
+            <div class="card question">
+                <p>{{ loop.index }}. {{ q.question }}</p>
+                {% if r.is_correct %}
+                    <span class="right">Correct: {{ r.correct }}</span>
+                {% else %}
+                    <span class="wrong">Your answer: {{ r.chosen or "No answer" }}. Correct answer: {{ r.correct }}</span>
+                {% endif %}
+            </div>
+        {% endfor %}
+        <a class="btn" href="/quiz">Create another quiz</a>
+
+    {% elif questions %}
+        <!-- Step 2: the questions. The quiz number and name are sent along in hidden fields. -->
+        <form action="/quiz/submit" method="post">
+            <input type="hidden" name="quiz_id" value="{{ quiz_id }}">
+            <input type="hidden" name="name" value="{{ name }}">
+            <h2 class="section-title">{{ topic }}</h2>
+            {% for q in questions %}
+                {% set i = loop.index0 %}
+                <div class="card question">
+                    <p>{{ loop.index }}. {{ q.question }}</p>
+                    {% for option in q.options %}
+                    <!-- Radio buttons with the same name: only one answer per question -->
+                    <label class="option"><input type="radio" name="q{{ i }}" value="{{ option }}"> {{ option }}</label>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+            <button class="btn" type="submit">Submit answers</button>
+        </form>
+
+    {% else %}
+        <!-- Step 1: the quiz settings -->
+        <form class="card quiz-form" action="/quiz/start" method="post">
+            <label class="wide">Topic (leave empty for general knowledge)
+                <input name="topic" type="text" placeholder="e.g. Solar system, Python basics" maxlength="80">
+            </label>
+            <label>Difficulty
+                <select name="difficulty">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </label>
+            <label>Questions
+                <select name="count">
+                    <option value="5" selected>5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                </select>
+            </label>
+            <label class="wide">Your name
+                <input name="name" type="text" placeholder="Shown on the leaderboard" maxlength="30">
+            </label>
+            <div class="wide buttons">
+                <button class="btn" type="submit">Create quiz</button>
+                <span class="note">The AI needs a few seconds to write the quiz.</span>
+            </div>
+            {% if error %}<p class="wide error">{{ error }}</p>{% endif %}
+        </form>
+    {% endif %}
+    </div>
+
+    <!-- Top scores, read from the database -->
+    <div>
+        <h2 class="section-title">Top scores</h2>
+        <ol>
+            {% for s in scores %}
+            <li>{{ s.name }} ({{ s.topic }}) {{ s.score }}/{{ s.total }}</li>
+            {% endfor %}
+        </ol>
+    </div>
+</div>
+{% endblock %}

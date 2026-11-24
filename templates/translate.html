@@ -1,0 +1,49 @@
+{# translate.html - MODULE 2: Translator page. It uses the layout and design from base.html. #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">Translator</h1>
+<p class="page-subtitle">Translate between English, Urdu, Arabic, French and more.</p>
+
+<!-- The whole translator is one form. "Translate" sends it to /translate. -->
+<form class="card" action="/translate" method="post">
+
+    <!-- Language dropdowns. The languages you chose stay selected after translating. -->
+    <div class="two-columns">
+        <select name="source">
+            <option value="auto">Detect language</option>
+            {% for name, code in languages.items() %}
+            <option value="{{ code }}" {% if code == source %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+        <select name="target">
+            {% for name, code in languages.items() %}
+            <option value="{{ code }}" {% if code == target %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Your text on the left, the translation on the right.
+         dir="auto" shows Urdu and Arabic from right to left. -->
+    <div class="two-columns">
+        <textarea name="text" placeholder="Type or paste text">{{ text }}</textarea>
+        <textarea class="{% if target == 'ur' %}urdu{% elif target == 'ar' %}arabic{% endif %}" placeholder="Translation" dir="auto" readonly>{{ translated }}</textarea>
+    </div>
+
+    <!-- Clear simply opens an empty translator page -->
+    <div class="buttons">
+        <button class="btn" type="submit">Translate</button>
+        <a class="btn btn-light" href="/translate">Clear</a>
+        <span class="note">To copy, select the translation and press Ctrl + C.</span>
+        {% if error %}<span class="error">{{ error }}</span>{% endif %}
+    </div>
+</form>
+
+<!-- The last translations, read from the database -->
+<h2 class="section-title">Recent translations</h2>
+<ul class="history">
+    {% for item in history %}
+    <li>{{ item.original }} → {{ item.translated }}</li>
+    {% endfor %}
+</ul>
+{% endblock %}

@@ -99,3 +99,5 @@ The PDF embedding workflow uses these packages from `requirements.txt`:
 - `PyMuPDF` for extracting page text.
 - `sentence-transformers` for generating text embeddings.
 - `chromadb` for persistent vector storage and similarity-search support.
+
+For querying the stored chunks, see [PDF Chunk Retrieval](retrieval.md).

@@ -1,9 +1,11 @@
-import fitz  # Provides PDF opening and page-text extraction.
+import hashlib  # Creates stable hashes for PDF-derived chunk IDs.
 import os  # Provides path and filename utilities.
+from functools import lru_cache
+
+import fitz  # Provides PDF opening and page-text extraction.
 import chromadb  # Provides the persistent vector database client.
 import pymupdf  # Imports PyMuPDF's package namespace.
 from sentence_transformers import SentenceTransformer  # Loads text embedding models.
-import hashlib  # Creates stable hashes for PDF-derived chunk IDs.
 
 
 # Create persistent ChromaDB client
@@ -52,8 +54,13 @@ def split_text_into_chunks(text,chunk_size=500,overlap = 50):  # Breaks text int
 
 # generate embeddings
 
+@lru_cache(maxsize=1)
+def _get_embedding_model(model_name: str) -> SentenceTransformer:
+    return SentenceTransformer(model_name)
+
+
 def generate_embeddings(chunks, model_name="all-MiniLM-L6-v2"):  # Converts text chunks into vectors.
-    model = SentenceTransformer(model_name)  # Loads the embedding model requested by the caller.
+    model = _get_embedding_model(model_name)  # Reuse the model for document and query embeddings.
     embeddings =  model.encode(chunks)  # Encodes each chunk as a numeric vector.
     return embeddings.tolist()  # Converts vectors to regular lists accepted by ChromaDB.
 

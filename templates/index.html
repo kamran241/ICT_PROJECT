@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PDF Upload and Search</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 2rem;
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+            color: #1f2937;
+        }
+        main {
+            max-width: 720px;
+            margin: 4rem auto;
+            padding: 2rem;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            margin-top: 0;
+        }
+        p {
+            line-height: 1.5;
+        }
+        input, textarea, button {
+            box-sizing: border-box;
+            width: 100%;
+            margin-top: 1rem;
+            padding: 0.75rem;
+            font: inherit;
+        }
+        textarea {
+            min-height: 7rem;
+            resize: vertical;
+        }
+        section + section {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e5e7eb;
+        }
+        button {
+            border: 0;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        button:disabled {
+            background: #9ca3af;
+            cursor: wait;
+        }
+        .status {
+            min-height: 1.5em;
+            margin-bottom: 0;
+        }
+        .status.error {
+            color: #b91c1c;
+        }
+        #search-results {
+            display: grid;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .result {
+            padding: 1rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #f9fafb;
+        }
+        .result h3 {
+            margin-top: 0;
+        }
+        .result p {
+            white-space: pre-wrap;
+        }
+        .result small {
+            color: #4b5563;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>PDF Knowledge Base</h1>
+        <section>
+            <h2>Upload a PDF</h2>
+            <p>Send a PDF to the API for processing and embedding. Maximum file size: 25 MB.</p>
+            <form id="upload-form" action="/api/pdf/" method="post" enctype="multipart/form-data">
+                <label for="file">PDF file</label>
+                <input id="file" name="file" type="file" accept=".pdf,application/pdf" required>
+                <button type="submit">Upload PDF</button>
+            </form>
+            <p id="upload-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+        <section>
+            <h2>Search your PDFs</h2>
+            <p>Find the most relevant chunks already stored in the vector database.</p>
+            <form id="search-form" action="/api/search/" method="post">
+                <label for="query">Your question</label>
+                <textarea id="query" name="query" placeholder="Ask something about an uploaded PDF" required></textarea>
+                <label for="top-k">Number of results</label>
+                <input id="top-k" name="top_k" type="number" min="1" step="1" value="3" required>
+                <button type="submit">Search PDFs</button>
+            </form>
+            <p id="search-status" class="status" role="status" aria-live="polite"></p>
+            <div id="search-results"></div>
+        </section>
+    </main>
+    <script>
+        const form = document.getElementById("upload-form");
+        const fileInput = document.getElementById("file");
+        const button = form.querySelector("button");
+        const status = document.getElementById("upload-status");
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!fileInput.files.length) {
+                status.textContent = "Choose a PDF file first.";
+                status.classList.add("error");
+                return;
+            }
+
+            button.disabled = true;
+            status.classList.remove("error");
+            status.textContent = "Uploading PDF and creating embeddings...";
+
+            try {
+                const response = await fetch(form.action, {
+                    method: form.method,
+                    body: new FormData(form)
+                });
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok) {
+                    throw new Error(result && result.error ? result.error : `Request failed (${response.status}).`);
+                }
+                if (!result || result.status !== "indexed") {
+                    throw new Error("The API returned an unexpected response.");
+                }
+
+                status.textContent = `Embeddings created and stored for ${result.filename}.`;
+                form.reset();
+            } catch (error) {
+                status.classList.add("error");
+                status.textContent = error instanceof Error ? error.message : "The upload request failed.";
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        const searchForm = document.getElementById("search-form");
+        const searchButton = searchForm.querySelector("button");
+        const searchStatus = document.getElementById("search-status");
+        const searchResults = document.getElementById("search-results");
+
+        searchForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            searchButton.disabled = true;
+            searchStatus.classList.remove("error");
+            searchStatus.textContent = "Searching indexed PDF chunks...";
+            searchResults.replaceChildren();
+
+            try {
+                const response = await fetch(searchForm.action, {
+                    method: searchForm.method,
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        query: document.getElementById("query").value,
+                        top_k: Number(document.getElementById("top-k").value)
+                    })
+                });
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok) {
+                    throw new Error(result && result.error ? result.error : `Request failed (${response.status}).`);
+                }
+                if (!result || !Array.isArray(result.results)) {
+                    throw new Error("The API returned an unexpected response.");
+                }
+                if (result.results.length === 0) {
+                    searchStatus.textContent = "No indexed chunks found. Upload a PDF first.";
+                    return;
+                }
+
+                searchStatus.textContent = `Found ${result.results.length} matching chunk(s).`;
+                result.results.forEach((match, index) => {
+                    const card = document.createElement("article");
+                    card.className = "result";
+
+                    const heading = document.createElement("h3");
+                    const metadata = match.metadata || {};
+                    const source = metadata.source || "Unknown source";
+                    const page = metadata.page ? `, page ${metadata.page}` : "";
+                    heading.textContent = `Result ${index + 1}: ${source}${page}`;
+
+                    const text = document.createElement("p");
+                    text.textContent = match.text || "";
+
+                    const distance = document.createElement("small");
+                    distance.textContent = `Cosine distance: ${match.distance}`;
+
+                    card.append(heading, text, distance);
+                    searchResults.append(card);
+                });
+            } catch (error) {
+                searchStatus.classList.add("error");
+                searchStatus.textContent = error instanceof Error ? error.message : "The search request failed.";
+            } finally {
+                searchButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

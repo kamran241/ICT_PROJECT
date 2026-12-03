@@ -1,58 +1,61 @@
-# SmartBot
+# SmartBot PDF Assistant
 
-A simple web chatbot with three modules: **General Chat** (Groq AI), **Language Translator**, and **Quiz Assistant** (AI-generated quizzes on any topic).
-Built with Python, Flask, HTML, CSS and SQLite (no JavaScript).
+A Flask application for uploading PDFs, indexing their text in ChromaDB, and asking questions grounded in the uploaded documents. It uses Sentence Transformers for embeddings, cosine-distance retrieval in ChromaDB, Groq for answer generation, and faster-whisper/pyttsx3 for speech endpoints.
 
-## Installation (Windows)
+## Run locally (Windows)
 
-1. Install Python 3.10+ from https://python.org (tick "Add Python to PATH").
-2. Open PowerShell in the `SmartBot` folder.
-3. Create and turn on a virtual environment:
-   ```
+1. Install Python 3.10 or newer.
+2. Open PowerShell in the `SmartBot` project folder.
+3. Create and activate a virtual environment:
+   ```powershell
    python -m venv venv
-   venv\Scripts\activate
+   .\venv\Scripts\Activate.ps1
    ```
-4. Install the libraries:
-   ```
+4. Install dependencies:
+   ```powershell
    pip install -r requirements.txt
    ```
-5. Get a free API key from https://console.groq.com/keys
-6. Copy `.env.example` to a new file named `.env` and put your key in it:
+5. Copy `.env.example` to `.env` and set a valid `GROQ_API_KEY`:
+   ```powershell
+   Copy-Item .env.example .env
    ```
-   GROQ_API_KEY=your_real_key
-   ```
-   Never share or upload `.env`.
-7. Start the app:
-   ```
+   Keep the real key private and only on the server.
+6. Start the Flask development server:
+   ```powershell
    python app.py
    ```
-8. Open http://127.0.0.1:5000 in your browser.
+7. Open the chat at <http://127.0.0.1:5000/> or the full technical guide at <http://127.0.0.1:5000/docs/>.
 
-The database file `database/smartbot.db` is created automatically on first run.
+The Sentence Transformer and faster-whisper models may need to download the first time they are used.
 
-## How the files connect
+## Request and data flow
 
-```
-Browser (templates: base.html + chat.html, translate.html, quiz.html)
-      |  HTML forms send data to /chat, /translate, /quiz/start, /quiz/submit
-      v
-app.py  (Flask routes)
-      |-- modules/chatbot.py     -> Groq API (uses key from .env)
-      |-- modules/translator.py  -> deep-translator (+ MyMemory backup) + SQLite history
-      |-- modules/quiz.py        -> asks chatbot.py for AI questions, checks answers,
-                                    SQLite quizzes + scores
-      v
-database/smartbot.db
+```text
+Browser
+  ├─ POST /api/pdf/ ─> app.py ─> kamran/chroma_pdf.py
+  │                                  ├─ PyMuPDF extracts page text
+  │                                  ├─ Sentence Transformers embeds chunks
+  │                                  └─ ChromaDB persists chunks/vectors in ./chroma_db
+  └─ POST /api/chat/ ─> app.py ─> kamran/reterivial.py ─> ChromaDB cosine retrieval
+                                             └─ kamran/llm.py ─> Groq chat completion
 ```
 
-## Changing the design
+The original PDF upload is stored temporarily while indexing. ChromaDB keeps the indexed chunks, vectors, and source/page metadata in its persistent database directory. Chat sends the question and retrieved text passages to Groq; the API key is read from `.env` on the server.
 
-All colours and styles are in `templates/base.html`, inside the `<style>` tag.
-The colours are at the very top (for example `--button-color`). Change a value there and refresh the page.
+## Main endpoints
 
-## Quick test
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /` | PDF chat interface |
+| `GET /docs/` | Technical documentation page |
+| `POST /api/pdf/` | Index a PDF multipart upload (`file`) |
+| `POST /api/search/` | Return relevant chunks for a JSON query |
+| `POST /api/chat/` | Retrieve chunks and generate a grounded answer |
+| `POST /api/stt/` | Transcribe an audio upload (`audio`) |
+| `POST /api/tts/` | Return speech audio for JSON text |
 
-```
-python -m modules.quiz
-```
-prints `Quiz self-check passed!`
+For function-by-function explanations, HTML/CSS details, embedding storage, cosine retrieval, and deployment notes, run the app and visit `/docs/`.
+
+## Public deployment
+
+The documentation URL is served by Flask and becomes publicly accessible after deploying the application behind a production WSGI server with HTTPS. Do not expose Flask's development server directly to the internet. Configure secrets on the host and use persistent storage for `chroma_db`.

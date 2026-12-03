@@ -3,216 +3,658 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PDF Upload and Search</title>
+    <title>PDF Assistant</title>
     <style>
-        body {
-            margin: 0;
-            padding: 2rem;
-            font-family: Arial, sans-serif;
-            background: #f3f4f6;
-            color: #1f2937;
+        :root {
+            color-scheme: light;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #172033;
+            background: #f5f7fb;
+            font-synthesis: none;
+            text-rendering: optimizeLegibility;
         }
-        main {
-            max-width: 720px;
-            margin: 4rem auto;
-            padding: 2rem;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-        }
-        h1 {
-            margin-top: 0;
-        }
-        p {
-            line-height: 1.5;
-        }
-        input, textarea, button {
+        * {
             box-sizing: border-box;
-            width: 100%;
-            margin-top: 1rem;
-            padding: 0.75rem;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            clip-path: inset(50%);
+        }
+        body {
+            min-width: 320px;
+            min-height: 100vh;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 50% -20%, rgba(108, 99, 255, 0.12), transparent 55%),
+                #f5f7fb;
+        }
+        button, textarea {
             font: inherit;
         }
-        textarea {
-            min-height: 7rem;
-            resize: vertical;
+        .app-shell {
+            width: min(1050px, calc(100% - 40px));
+            margin: 0 auto;
         }
-        section + section {
-            margin-top: 2rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid #e5e7eb;
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 84px;
         }
-        button {
-            border: 0;
-            border-radius: 6px;
-            background: #2563eb;
-            color: white;
-            cursor: pointer;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #172033;
+            font-size: 15px;
+            font-weight: 750;
+            letter-spacing: -0.02em;
+            text-decoration: none;
         }
-        button:hover {
-            background: #1d4ed8;
-        }
-        button:disabled {
-            background: #9ca3af;
-            cursor: wait;
-        }
-        .status {
-            min-height: 1.5em;
-            margin-bottom: 0;
-        }
-        .status.error {
-            color: #b91c1c;
-        }
-        #search-results {
+        .brand-mark, .assistant-avatar {
             display: grid;
-            gap: 1rem;
-            margin-top: 1rem;
+            flex: 0 0 auto;
+            place-items: center;
+            color: white;
+            background: linear-gradient(145deg, #7668ff, #5142d9);
+            font-weight: 750;
         }
-        .result {
-            padding: 1rem;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            background: #f9fafb;
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            box-shadow: 0 5px 12px rgba(81, 66, 217, 0.2);
         }
-        .result h3 {
-            margin-top: 0;
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
         }
-        .result p {
+        .upload-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            padding: 0 16px;
+            border: 1px solid #dfe3ed;
+            border-radius: 11px;
+            color: #30394c;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 650;
+            transition: border-color 150ms ease, background 150ms ease;
+        }
+        .upload-button:hover {
+            border-color: #b8b2ff;
+            background: #fbfaff;
+        }
+        .upload-button:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+        #pdf-file {
+            display: none;
+        }
+        .upload-status {
+            margin: -4px 0 0;
+            color: #586174;
+            font-size: 13px;
+            text-align: right;
+        }
+        .upload-status.error {
+            color: #b42318;
+        }
+        main {
+            padding: 34px 0 42px;
+        }
+        .page-heading {
+            margin: 0 auto 24px;
+            text-align: center;
+        }
+        .eyebrow {
+            margin: 0 0 10px;
+            color: #6558e8;
+            font-size: 11px;
+            font-weight: 750;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+        }
+        h1 {
+            margin: 0;
+            color: #172033;
+            font-size: clamp(30px, 5vw, 42px);
+            letter-spacing: -0.045em;
+            line-height: 1.12;
+        }
+        .page-description {
+            margin: 12px 0 0;
+            color: #667085;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        .chat-card {
+            overflow: hidden;
+            border: 1px solid #e6e9f1;
+            border-radius: 20px;
+            background: white;
+            box-shadow: 0 18px 55px rgba(31, 41, 71, 0.08);
+        }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 18px 22px;
+            border-bottom: 1px solid #edf0f5;
+        }
+        .assistant-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 13px;
+            font-size: 12px;
+        }
+        .chat-header h2 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 720;
+        }
+        .chat-header p {
+            margin: 3px 0 0;
+            color: #7a8292;
+            font-size: 12px;
+        }
+        .ready-indicator {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-left: auto;
+            color: #667085;
+            font-size: 12px;
+        }
+        .ready-indicator span {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #33b784;
+        }
+        #chat-messages {
+            display: flex;
+            height: min(52vh, 500px);
+            min-height: 340px;
+            flex-direction: column;
+            gap: 22px;
+            overflow-y: auto;
+            padding: 26px clamp(16px, 5vw, 54px);
+            background: #fcfcfe;
+            scroll-behavior: smooth;
+        }
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: 84%;
+        }
+        .message.user {
+            align-self: flex-end;
+        }
+        .message.user .assistant-avatar {
+            display: none;
+        }
+        .message-bubble {
+            padding: 13px 16px;
+            border: 1px solid #eaecf2;
+            border-radius: 4px 16px 16px;
+            background: white;
+            box-shadow: 0 2px 6px rgba(31, 41, 71, 0.03);
+        }
+        .message.user .message-bubble {
+            border-color: #6254e7;
+            border-radius: 16px 4px 16px 16px;
+            color: white;
+            background: #6254e7;
+        }
+        .message-bubble p {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
             white-space: pre-wrap;
         }
-        .result small {
-            color: #4b5563;
+        .message-bubble.error {
+            border-color: #f1c8c5;
+            color: #8f2822;
+            background: #fff8f7;
+        }
+        .source-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #edf0f5;
+        }
+        .source-chip {
+            padding: 5px 9px;
+            border: 1px solid #e8e7ff;
+            border-radius: 8px;
+            color: #5146b9;
+            background: #f7f6ff;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .chat-composer {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            margin: 0 20px;
+            padding: 13px 0;
+            border-top: 1px solid #edf0f5;
+        }
+        #chat-question {
+            display: block;
+            width: 100%;
+            min-height: 48px;
+            max-height: 150px;
+            resize: vertical;
+            padding: 13px 14px;
+            border: 1px solid #e1e4ec;
+            border-radius: 12px;
+            outline: none;
+            color: #172033;
+            background: #fff;
+            font-size: 14px;
+            line-height: 1.5;
+            transition: border-color 150ms ease, box-shadow 150ms ease;
+        }
+        #chat-question::placeholder {
+            color: #969dac;
+        }
+        #chat-question:focus {
+            border-color: #8e84ff;
+            box-shadow: 0 0 0 3px rgba(98, 84, 231, 0.1);
+        }
+        #chat-question:disabled {
+            background: #f8f8fb;
+        }
+        .send-button {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 48px;
+            padding: 0 17px;
+            border: 0;
+            border-radius: 12px;
+            color: white;
+            background: #6254e7;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+            transition: background 150ms ease, transform 150ms ease;
+        }
+        .send-button:hover {
+            transform: translateY(-1px);
+            background: #5142d9;
+        }
+        .send-button:disabled {
+            transform: none;
+            background: #aaa5e9;
+            cursor: wait;
+        }
+        .voice-button {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border: 1px solid #e1e4ec;
+            border-radius: 12px;
+            color: #596275;
+            background: white;
+            cursor: pointer;
+            transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+        }
+        .voice-button:hover {
+            border-color: #b8b2ff;
+            color: #5142d9;
+            background: #fbfaff;
+        }
+        .voice-button:disabled {
+            color: #a4a9b5;
+            background: #f5f6f8;
+            cursor: not-allowed;
+        }
+        .voice-button.recording {
+            border-color: #f1b6b1;
+            color: #b42318;
+            background: #fff4f2;
+        }
+        .voice-button svg {
+            width: 19px;
+            height: 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.8;
+        }
+        .listen-button {
+            margin-top: 9px;
+            padding: 4px 0;
+            border: 0;
+            color: #5146b9;
+            background: transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 650;
+        }
+        .listen-button:hover {
+            color: #31268c;
+        }
+        .listen-button:disabled {
+            color: #a4a9b5;
+            cursor: not-allowed;
+        }
+        .send-icon {
+            font-size: 17px;
+            line-height: 1;
+        }
+        .composer-hint {
+            margin: 0 20px;
+            padding: 0 0 14px;
+            color: #8a91a0;
+            font-size: 11px;
+            text-align: center;
+        }
+        .speech-status {
+            margin: 0 20px 8px;
+            color: #667085;
+            font-size: 12px;
+            text-align: center;
+        }
+        .speech-status.error {
+            color: #b42318;
+        }
+        footer {
+            padding: 0 0 24px;
+            color: #9299a8;
+            font-size: 12px;
+            text-align: center;
+        }
+        @media (max-width: 600px) {
+            .app-shell {
+                width: min(100% - 24px, 1050px);
+            }
+            .topbar {
+                min-height: 72px;
+            }
+            .brand {
+                font-size: 14px;
+            }
+            .upload-button {
+                min-height: 39px;
+                padding: 0 11px;
+                font-size: 12px;
+            }
+            main {
+                padding-top: 25px;
+            }
+            .page-heading {
+                margin-bottom: 20px;
+            }
+            .page-description {
+                max-width: 340px;
+                margin-right: auto;
+                margin-left: auto;
+                font-size: 14px;
+            }
+            .chat-card {
+                border-radius: 16px;
+            }
+            .chat-header {
+                padding: 15px;
+            }
+            #chat-messages {
+                height: 53vh;
+                min-height: 300px;
+                padding: 20px 13px;
+            }
+            .message {
+                max-width: 94%;
+            }
+            .chat-composer {
+                gap: 8px;
+                margin: 0 12px;
+            }
+            .send-button {
+                width: 48px;
+                padding: 0;
+            }
+            .send-label {
+                display: none;
+            }
+            .composer-hint {
+                margin: 0 12px;
+            }
         }
     </style>
 </head>
 <body>
-    <main>
-        <h1>PDF Knowledge Base</h1>
-        <section>
-            <h2>Upload a PDF</h2>
-            <p>Send a PDF to the API for processing and embedding. Maximum file size: 25 MB.</p>
-            <form id="upload-form" action="/api/pdf/" method="post" enctype="multipart/form-data">
-                <label for="file">PDF file</label>
-                <input id="file" name="file" type="file" accept=".pdf,application/pdf" required>
-                <button type="submit">Upload PDF</button>
-            </form>
-            <p id="upload-status" class="status" role="status" aria-live="polite"></p>
-        </section>
-        <section>
-            <h2>Search your PDFs</h2>
-            <p>Find the most relevant chunks already stored in the vector database.</p>
-            <form id="search-form" action="/api/search/" method="post">
-                <label for="query">Your question</label>
-                <textarea id="query" name="query" placeholder="Ask something about an uploaded PDF" required></textarea>
-                <label for="top-k">Number of results</label>
-                <input id="top-k" name="top_k" type="number" min="1" step="1" value="3" required>
-                <button type="submit">Search PDFs</button>
-            </form>
-            <p id="search-status" class="status" role="status" aria-live="polite"></p>
-            <div id="search-results"></div>
-        </section>
-    </main>
-    <script>
-        const form = document.getElementById("upload-form");
-        const fileInput = document.getElementById("file");
-        const button = form.querySelector("button");
-        const status = document.getElementById("upload-status");
+    <div class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="/" aria-label="PDF Assistant home">
+                <span class="brand-mark" aria-hidden="true">P</span>
+                <span>PDF Assistant</span>
+            </a>
+            <div class="topbar-actions">
+                <a class="upload-button docs-link" href="{{ url_for('docs') }}">System docs</a>
+                <input id="pdf-file" type="file" accept=".pdf,application/pdf">
+                <button id="upload-button" class="upload-button" type="button">Upload PDF</button>
+            </div>
+        </header>
+        <p id="upload-status" class="upload-status" role="status" aria-live="polite"></p>
 
-        form.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            if (!fileInput.files.length) {
-                status.textContent = "Choose a PDF file first.";
-                status.classList.add("error");
+        <main>
+            <div class="page-heading">
+                <p class="eyebrow">Your documents, in one conversation</p>
+                <h1>Ask your PDFs.</h1>
+                <p class="page-description">Upload a document, then ask a question. Answers are grounded in your PDFs and include source pages.</p>
+            </div>
+
+            <section class="chat-card" aria-label="Chat with your PDFs">
+                <header class="chat-header">
+                    <div class="assistant-avatar" aria-hidden="true">AI</div>
+                    <div>
+                        <h2>Document assistant</h2>
+                        <p>Answers based on your indexed PDFs</p>
+                    </div>
+                    <div class="ready-indicator"><span aria-hidden="true"></span>Ready</div>
+                </header>
+
+                <div id="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+                    <div class="message assistant">
+                        <div class="assistant-avatar" aria-hidden="true">AI</div>
+                        <div class="message-bubble">
+                            <p>Hi! Upload a PDF, then ask me anything about its contents. I’ll include the pages I used in my answer.</p>
+                            <button class="listen-button" type="button" aria-label="Listen to welcome message">Listen</button>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="chat-form" class="chat-composer" action="/api/chat/" method="post">
+                    <label class="sr-only" for="chat-question">Ask a question about your PDFs</label>
+                    <textarea id="chat-question" name="question" rows="1" placeholder="Message your PDF assistant..." required></textarea>
+                    <button id="speech-input" class="voice-button" type="button" aria-label="Start voice input" title="Start voice input">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="9" y="3" width="6" height="12" rx="3"></rect>
+                            <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"></path>
+                        </svg>
+                    </button>
+                    <button id="send-button" class="send-button" type="submit">
+                        <span class="send-label">Send</span>
+                        <span class="send-icon" aria-hidden="true">&rarr;</span>
+                    </button>
+                </form>
+                <p id="speech-status" class="speech-status sr-only" role="status" aria-live="polite"></p>
+                <p class="composer-hint">Microphone audio is sent to this app and transcribed locally. Press Enter to send, Shift + Enter for a new line.</p>
+            </section>
+        </main>
+        <footer>PDF Assistant</footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='tts_stt/stt.js') }}"></script>
+    <script src="{{ url_for('static', filename='tts_stt/tts.js') }}"></script>
+    <script>
+        const pdfInput = document.getElementById("pdf-file");
+        const uploadButton = document.getElementById("upload-button");
+        const uploadStatus = document.getElementById("upload-status");
+
+        uploadButton.addEventListener("click", () => pdfInput.click());
+        pdfInput.addEventListener("change", async () => {
+            const file = pdfInput.files[0];
+            if (!file) {
+                return;
+            }
+            if (file.size > 25 * 1024 * 1024) {
+                uploadStatus.classList.add("error");
+                uploadStatus.textContent = "That file is over the 25 MB limit.";
+                pdfInput.value = "";
                 return;
             }
 
-            button.disabled = true;
-            status.classList.remove("error");
-            status.textContent = "Uploading PDF and creating embeddings...";
+            uploadButton.disabled = true;
+            uploadStatus.classList.remove("error");
+            uploadStatus.textContent = `Adding ${file.name} to your knowledge base...`;
+            const formData = new FormData();
+            formData.append("file", file);
 
             try {
-                const response = await fetch(form.action, {
-                    method: form.method,
-                    body: new FormData(form)
-                });
+                const response = await fetch("/api/pdf/", {method: "POST", body: formData});
                 const result = await response.json().catch(() => null);
-
                 if (!response.ok) {
-                    throw new Error(result && result.error ? result.error : `Request failed (${response.status}).`);
+                    throw new Error(result && result.error ? result.error : `Upload failed (${response.status}).`);
                 }
                 if (!result || result.status !== "indexed") {
                     throw new Error("The API returned an unexpected response.");
                 }
-
-                status.textContent = `Embeddings created and stored for ${result.filename}.`;
-                form.reset();
+                uploadStatus.textContent = `${result.filename} is ready. Ask a question below.`;
             } catch (error) {
-                status.classList.add("error");
-                status.textContent = error instanceof Error ? error.message : "The upload request failed.";
+                uploadStatus.classList.add("error");
+                uploadStatus.textContent = error instanceof Error ? error.message : "The upload request failed.";
             } finally {
-                button.disabled = false;
+                uploadButton.disabled = false;
+                pdfInput.value = "";
             }
         });
 
-        const searchForm = document.getElementById("search-form");
-        const searchButton = searchForm.querySelector("button");
-        const searchStatus = document.getElementById("search-status");
-        const searchResults = document.getElementById("search-results");
+        const chatForm = document.getElementById("chat-form");
+        const questionInput = document.getElementById("chat-question");
+        const sendButton = document.getElementById("send-button");
+        const chatMessages = document.getElementById("chat-messages");
 
-        searchForm.addEventListener("submit", async (event) => {
+        function createMessage(role, text, sources, isError) {
+            const message = document.createElement("div");
+            message.className = `message ${role}`;
+
+            if (role === "assistant") {
+                const avatar = document.createElement("div");
+                avatar.className = "assistant-avatar";
+                avatar.setAttribute("aria-hidden", "true");
+                avatar.textContent = "AI";
+                message.append(avatar);
+            }
+
+            const bubble = document.createElement("div");
+            bubble.className = isError ? "message-bubble error" : "message-bubble";
+            const textElement = document.createElement("p");
+            textElement.className = "message-text";
+            textElement.textContent = text;
+            bubble.append(textElement);
+
+            if (sources && sources.length > 0) {
+                const sourceList = document.createElement("div");
+                sourceList.className = "source-list";
+                sources.forEach((source) => {
+                    const chip = document.createElement("span");
+                    chip.className = "source-chip";
+                    const name = source && source.source ? source.source : "Unknown source";
+                    const page = source && source.page != null ? ` - page ${source.page}` : "";
+                    chip.textContent = `${name}${page}`;
+                    sourceList.append(chip);
+                });
+                bubble.append(sourceList);
+            }
+
+            if (role === "assistant" && !isError) {
+                const listenButton = document.createElement("button");
+                listenButton.className = "listen-button";
+                listenButton.type = "button";
+                listenButton.setAttribute("aria-label", "Listen to assistant response");
+                listenButton.textContent = "Listen";
+                bubble.append(listenButton);
+            }
+
+            message.append(bubble);
+            return message;
+        }
+
+        function scrollToLatestMessage() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        chatForm.addEventListener("submit", async (event) => {
             event.preventDefault();
-            searchButton.disabled = true;
-            searchStatus.classList.remove("error");
-            searchStatus.textContent = "Searching indexed PDF chunks...";
-            searchResults.replaceChildren();
+            const question = questionInput.value.trim();
+            if (!question) {
+                questionInput.focus();
+                return;
+            }
+
+            chatMessages.append(createMessage("user", question));
+            questionInput.value = "";
+            const pendingMessage = createMessage("assistant", "Searching your PDFs...");
+            chatMessages.append(pendingMessage);
+            scrollToLatestMessage();
+            sendButton.disabled = true;
+            questionInput.disabled = true;
 
             try {
-                const response = await fetch(searchForm.action, {
-                    method: searchForm.method,
+                const response = await fetch(chatForm.action, {
+                    method: chatForm.method,
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({
-                        query: document.getElementById("query").value,
-                        top_k: Number(document.getElementById("top-k").value)
-                    })
+                    body: JSON.stringify({question, top_k: 3})
                 });
                 const result = await response.json().catch(() => null);
-
                 if (!response.ok) {
                     throw new Error(result && result.error ? result.error : `Request failed (${response.status}).`);
                 }
-                if (!result || !Array.isArray(result.results)) {
+                if (!result || typeof result.answer !== "string" || !Array.isArray(result.sources)) {
                     throw new Error("The API returned an unexpected response.");
                 }
-                if (result.results.length === 0) {
-                    searchStatus.textContent = "No indexed chunks found. Upload a PDF first.";
-                    return;
-                }
 
-                searchStatus.textContent = `Found ${result.results.length} matching chunk(s).`;
-                result.results.forEach((match, index) => {
-                    const card = document.createElement("article");
-                    card.className = "result";
-
-                    const heading = document.createElement("h3");
-                    const metadata = match.metadata || {};
-                    const source = metadata.source || "Unknown source";
-                    const page = metadata.page ? `, page ${metadata.page}` : "";
-                    heading.textContent = `Result ${index + 1}: ${source}${page}`;
-
-                    const text = document.createElement("p");
-                    text.textContent = match.text || "";
-
-                    const distance = document.createElement("small");
-                    distance.textContent = `Cosine distance: ${match.distance}`;
-
-                    card.append(heading, text, distance);
-                    searchResults.append(card);
-                });
+                pendingMessage.replaceWith(createMessage("assistant", result.answer, result.sources));
             } catch (error) {
-                searchStatus.classList.add("error");
-                searchStatus.textContent = error instanceof Error ? error.message : "The search request failed.";
+                const message = error instanceof Error ? error.message : "The chat request failed.";
+                pendingMessage.replaceWith(createMessage("assistant", message, [], true));
             } finally {
-                searchButton.disabled = false;
+                sendButton.disabled = false;
+                questionInput.disabled = false;
+                questionInput.focus();
+                scrollToLatestMessage();
+            }
+        });
+
+        questionInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                chatForm.requestSubmit();
             }
         });
     </script>

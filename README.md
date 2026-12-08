@@ -2,6 +2,20 @@
 
 A Flask application for uploading PDFs, indexing their text in ChromaDB, and asking questions grounded in the uploaded documents. It uses Sentence Transformers for embeddings, cosine-distance retrieval in ChromaDB, Groq for answer generation, and SQLite (`database/chats.db`) to save conversations in a ChatGPT-style sidebar.
 
+## Quick start: chatbot + presentation with one command
+
+From the `SmartBot` folder, in Git Bash (or a Mac/Linux terminal):
+
+```bash
+bash run.sh
+```
+
+- Chatbot: <http://localhost:5000>
+- Presentation: <http://localhost:5173>
+- Press **Ctrl+C** once to stop both.
+
+The first run installs the Python and presentation packages automatically, which takes a few minutes. You still need a `.env` file with your `GROQ_API_KEY` (step 5 below).
+
 ## Run locally (Windows)
 
 1. Install Python 3.10 or newer.

@@ -5,7 +5,7 @@ import { notes } from './notes';
 import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
 import {
   chunkDiagramPicture, codePicture, examplePicture, honestPicture, librarianPicture,
-  meaningPicture, problemPicture, ragPicture, toolsPicture, voicePicture,
+  meaningPicture, problemPicture, ragPicture, sttPicture, toolsPicture, ttsPicture, voicePicture,
 } from './pictures';
 
 type Chapter = {
@@ -140,6 +140,44 @@ const voiceSlide: Chapter = {
   accent: '#c9971f',
   picture: voicePicture,
   body: `<div class="fact-list"><div><span>STT</span><p><strong>faster-whisper</strong><small>Listens to your recording and writes down the words.</small></p></div><div><span>TTS</span><p><strong>pyttsx3</strong><small>Turns the answer text into a spoken voice.</small></p></div></div>`,
+  pipeline: [],
+};
+
+// A small "what we use" list, shared by the STT and TTS slides.
+const uses = (items: [string, string, string][]) =>
+  `<div class="fact-list">${items.map(([tag, name, job]) => `<div><span>${tag}</span><p><strong>${name}</strong><small>${job}</small></p></div>`).join('')}</div>`;
+
+const sttSlide: Chapter = {
+  label: 'Speech-to-text',
+  eyebrow: 'Roshani / Speech-to-text (STT)',
+  title: 'Speak your question,<br /><span>it types it for you.</span>',
+  description: 'Click 🎤, ask out loud, click again. A few seconds later your words are in the question box.',
+  visual: 'How STT works.',
+  accent: '#2f7fc1',
+  picture: sttPicture,
+  body: uses([
+    ['UI', 'Browser microphone (MediaRecorder)', 'Records your voice. The 🎤 button turns red while it listens.'],
+    ['API', 'Flask route /api/stt/', 'Receives the recording, saves it for a moment, then deletes it.'],
+    ['AI', 'faster-whisper (base model)', 'Free, runs on our own computer, no internet needed.'],
+    ['CODE', 'roshani_saeed/stt.py', 'Two small functions: load_model() and speech_to_text().'],
+  ]),
+  pipeline: [],
+};
+
+const ttsSlide: Chapter = {
+  label: 'Text-to-speech',
+  eyebrow: 'Eman / Text-to-speech (TTS)',
+  title: 'Click Listen,<br /><span>hear the answer.</span>',
+  description: 'Every answer has a 🔊 Listen button. SmartBot reads the answer out loud, without saying the symbols.',
+  visual: 'How TTS works.',
+  accent: '#b3602f',
+  picture: ttsPicture,
+  body: uses([
+    ['UI', '🔊 Listen button', 'Added under every answer. Only one answer talks at a time.'],
+    ['API', 'Flask route /api/tts/', 'Gets the text, sends back a .wav sound file.'],
+    ['AI', 'pyttsx3', 'Uses the voices already on the computer. Offline, speed 175 words a minute.'],
+    ['CODE', 'eman_saeed/tts.py', 'Two small functions: clean_text() and text_to_speech().'],
+  ]),
   pipeline: [],
 };
 
@@ -302,7 +340,7 @@ const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries]
 const chapters: Chapter[] = [
   intro, problemSlide, librarianSlide, ragSlide, toolsSlide,
   upload, chunk, chunkDiagramSlide, embeddings, meaningSlide, retrieve, codeSlide, generate, memory,
-  voiceSlide, exampleSlide, honestSlide, boundaries,
+  voiceSlide, sttSlide, ttsSlide, exampleSlide, honestSlide, boundaries,
 ];
 
 const team = ['Kamran', 'Roshni', 'Emman Sayeed'];
@@ -344,7 +382,7 @@ app.innerHTML = `
     <div class="overview-dialog" role="dialog" aria-modal="true" aria-labelledby="overview-title">
       <div class="overview-heading"><h2 id="overview-title">Jump to a chapter</h2><button class="overview-close" type="button" aria-label="Close">×</button></div>
       <div class="overview-grid"></div>
-      <p class="overview-hint">Tip: use the arrow keys to move through the presentation.</p>
+      <p class="overview-hint">Keys: ← → move · N notes on the slide · P presenter window (notes on your laptop) · Space pause animation.</p>
     </div>
   </div>
 `;
@@ -364,6 +402,29 @@ const toggleNotes = () => {
   app!.querySelector('.notes-button')!.classList.toggle('is-on', !notesPanel.hidden);
 };
 app.querySelector('.notes-button')!.addEventListener('click', toggleNotes);
+
+// Presenter window (press P): put it on your laptop screen, and the slides on the projector.
+// It shows what to say now and what comes next, and follows the slides as you move.
+let presenter: Window | null = null;
+const updatePresenter = () => {
+  if (!presenter || presenter.closed) return;
+  const chapter = chapters[current];
+  const next = chapters[current + 1];
+  const lines = (notes[chapter.label] ?? []).map((line) => `<li>${line}</li>`).join('');
+  presenter.document.body.innerHTML = `
+    <p style="color:#888">Slide ${current + 1} of ${chapters.length} · use ← → here or on the slides</p>
+    <h1>${chapter.label}</h1>
+    <ul>${lines}</ul>
+    <p style="color:#888">Next: <b>${next ? next.label : 'the end'}</b></p>`;
+};
+const openPresenter = () => {
+  presenter = window.open('', 'smartbot-presenter', 'width=700,height=600');
+  if (!presenter) return alert('Please allow pop-ups for this page to open the presenter window.');
+  presenter.document.title = 'SmartBot: speaker notes';
+  presenter.document.body.style.cssText = 'font: 22px/1.6 Arial, sans-serif; padding: 24px; background: #fbf6ea;';
+  presenter.onkeydown = (event) => window.dispatchEvent(new KeyboardEvent('keydown', { key: event.key })); // arrows work there too
+  updatePresenter();
+};
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let current = 0;
 
@@ -580,6 +641,7 @@ function renderSlide(index: number) {
 
   content.innerHTML = slideMarkup(chapter, current);
   notesList.replaceChildren(...(notes[chapter.label] ?? []).map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+  updatePresenter();
   // Picture slides draw their HTML picture where the 3D scene would be, and hide the step dock.
   sceneTarget.innerHTML = chapter.picture ?? '';
   sceneTarget.toggleAttribute('aria-hidden', !chapter.picture);
@@ -670,6 +732,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (!overlay.hidden) return;
   if (event.key === 'n' || event.key === 'N') toggleNotes();
+  if (event.key === 'p' || event.key === 'P') openPresenter();
   if (event.key === 'ArrowRight' || event.key === 'PageDown') {
     event.preventDefault();
     goTo(current + 1);

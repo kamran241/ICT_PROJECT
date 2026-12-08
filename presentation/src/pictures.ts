@@ -279,3 +279,27 @@ export const voicePicture = `
     ${note(380, 318, 'Both run on the server, so no extra app is needed: just a microphone and speakers.', 6.5)}
   </svg>
 </div>`;
+
+/** Speech-to-text, step by step (roshani_saeed/stt.py). Same style as the librarian picture. */
+export const sttPicture = `
+<div class="pic pic-steps">
+  <div class="step" style="--i:0"><span class="emoji">🎤</span><b>You click the mic</b><small>The browser records your voice (button turns red)</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:1"><span class="emoji">📤</span><b>Sent to the server</b><small>The recording goes to Flask at /api/stt/</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:2"><span class="emoji">👂</span><b>faster-whisper listens</b><small>Skips the silence, writes down the words</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:3"><span class="emoji">✍️</span><b>Text in the box</b><small>Your question is typed for you. Press Send.</small></div>
+</div>`;
+
+/** Text-to-speech, step by step (eman_saeed/tts.py). */
+export const ttsPicture = `
+<div class="pic pic-steps">
+  <div class="step" style="--i:0"><span class="emoji">🔊</span><b>You click Listen</b><small>Under any answer. It shows ⏳ Loading…</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:1"><span class="emoji">🧹</span><b>Symbols removed</b><small>** # _ = -&gt; are taken out so they are not read aloud</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:2"><span class="emoji">🗣️</span><b>pyttsx3 speaks</b><small>The computer's own voice, saved as a .wav file</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:3"><span class="emoji">🎧</span><b>You hear it</b><small>The browser plays it. ⏹ Stop to stop.</small></div>
+</div>`;

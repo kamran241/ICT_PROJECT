@@ -86,6 +86,22 @@ export const notes: Record<string, string[]> = {
     'SmartBot answers in the normal way.',
     'Text-to-speech: pyttsx3 reads the answer out loud.',
   ],
+  'Speech-to-text': [
+    '(Roshani) This is my part: speech-to-text, so you can ask SmartBot by talking.',
+    'Step 1: you click the microphone. It turns red, and the browser records your voice.',
+    'Step 2: when you click again, the recording is sent to our Flask server.',
+    'Step 3: faster-whisper listens to it, skips the silent parts, and writes down the words.',
+    'Step 4: the words appear in the question box, and you press Send as normal.',
+    'It is free and runs on our own computer, so no internet is needed for this step.',
+  ],
+  'Text-to-speech': [
+    '(Eman) This is my part: text-to-speech, so SmartBot can read its answer to you.',
+    'Step 1: under every answer there is a Listen button. You click it.',
+    'Step 2: first we remove symbols like stars and hashtags, so the voice does not read them out.',
+    'Step 3: pyttsx3 speaks the text with the computer\'s own voice and saves it as a sound file.',
+    'Step 4: the browser plays it. You can click Stop at any time.',
+    'Demo tip: ask a question, then click Listen under the answer.',
+  ],
   'Real example': [
     'Here is a real question we asked about our Business Intelligence chapter.',
     'SmartBot searched the PDF, found pages 1, 3, 5 and 7, and wrote the answer from them.',

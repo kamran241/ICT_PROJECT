@@ -3,8 +3,15 @@
    The key is the slide's label (the name in the top bar). Edit freely. */
 
 export const notes: Record<string, string[]> = {
+  'Welcome': [
+    'Good morning everyone, and welcome! Thank you for being here.',
+    'We are Kamran, Roshni and Emman, and our project is called SmartBot.',
+    '(Kamran) I built the brain: reading the PDFs, searching them with ChromaDB, and getting the AI to answer.',
+    '(Roshni) I built the ears: speech-to-text, so you can ask SmartBot a question by talking.',
+    '(Emman) I built the voice: text-to-speech, so SmartBot can read its answers out loud.',
+    'Today we will show what SmartBot does, how it works inside, and then a live demo. Let us start!',
+  ],
   'Meet SmartBot': [
-    'Hi, we are Kamran, Roshni and Emman. Our project is SmartBot.',
     'SmartBot is a chatbot for PDFs: you upload a document and ask it questions.',
     'It uses a method called RAG: first FIND the right pages, then let the AI ANSWER from them.',
     'On the right you can see the five steps we will explain today.',

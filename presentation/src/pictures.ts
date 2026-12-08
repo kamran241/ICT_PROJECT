@@ -303,3 +303,11 @@ export const ttsPicture = `
   <span class="arrow">→</span>
   <div class="step" style="--i:3"><span class="emoji">🎧</span><b>You hear it</b><small>The browser plays it. ⏹ Stop to stop.</small></div>
 </div>`;
+
+/** Welcome slide: who we are and which part each of us built. */
+export const welcomePicture = `
+<div class="pic pic-team">
+  <div class="role pop" style="--d:0"><span class="emoji">🧠</span><b>Kamran</b><small>The brain: reading PDFs, ChromaDB search and the AI answers (RAG)</small></div>
+  <div class="role pop" style="--d:1"><span class="emoji">🎤</span><b>Roshni</b><small>The ears: speech-to-text, so you can ask by talking</small></div>
+  <div class="role pop" style="--d:2"><span class="emoji">🔊</span><b>Emman Sayeed</b><small>The voice: text-to-speech, so SmartBot reads answers aloud</small></div>
+</div>`;

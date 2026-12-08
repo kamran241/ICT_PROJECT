@@ -5,7 +5,7 @@ import { notes } from './notes';
 import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
 import {
   chunkDiagramPicture, codePicture, examplePicture, honestPicture, librarianPicture,
-  meaningPicture, problemPicture, ragPicture, sttPicture, toolsPicture, ttsPicture, voicePicture,
+  meaningPicture, problemPicture, ragPicture, sttPicture, toolsPicture, ttsPicture, voicePicture, welcomePicture,
 } from './pictures';
 
 type Chapter = {
@@ -22,6 +22,18 @@ type Chapter = {
 };
 
 // Slides for everyone: plain words, one picture each.
+const welcomeSlide: Chapter = {
+  label: 'Welcome',
+  eyebrow: 'Welcome / Our team',
+  title: 'Welcome!<br /><span>Meet the SmartBot team.</span>',
+  description: 'We are three students who built a chatbot that reads your PDFs, answers your questions, and can even listen and talk.',
+  visual: 'The team.',
+  accent: '#6a5acd',
+  picture: welcomePicture,
+  body: '<div class="callout-line">Today: what SmartBot does, how it works inside, and a live demo.</div>',
+  pipeline: [],
+};
+
 const problemSlide: Chapter = {
   label: 'Why SmartBot?',
   eyebrow: 'For everyone / The problem',
@@ -184,7 +196,7 @@ const ttsSlide: Chapter = {
 const techChapters: Chapter[] = [
   {
     label: 'Meet SmartBot',
-    eyebrow: 'A look inside your PDF chatbot',
+    eyebrow: 'Intro / A look inside your PDF chatbot',
     title: 'SmartBot.<br /><span>PDFs, answered.</span>',
     description:
       'RAG means retrieval-augmented generation: find relevant PDF passages first, then generate an answer from them.',
@@ -338,7 +350,7 @@ const techChapters: Chapter[] = [
 // Slide order: the plain-language picture slides sit between the technical ones.
 const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries] = techChapters;
 const chapters: Chapter[] = [
-  intro, problemSlide, librarianSlide, ragSlide, toolsSlide,
+  welcomeSlide, intro, problemSlide, librarianSlide, ragSlide, toolsSlide,
   upload, chunk, chunkDiagramSlide, embeddings, meaningSlide, retrieve, codeSlide, generate, memory,
   voiceSlide, sttSlide, ttsSlide, exampleSlide, honestSlide, boundaries,
 ];
@@ -624,7 +636,7 @@ function slideMarkup(chapter: Chapter, index: number) {
       : '';
   return `
     <div class="slide-copy ${index === 0 ? 'is-cover' : ''}">
-      <p class="kicker"><span class="kicker-number">${index === 0 ? 'Intro' : number}</span>${kicker}</p>
+      <p class="kicker"><span class="kicker-number">${number}</span>${kicker}</p>
       <h1>${lines.join('')}</h1>
       <p class="slide-description">${chapter.description}</p>
       <div class="chapter-content">${chapter.body}</div>

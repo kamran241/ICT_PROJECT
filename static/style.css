@@ -180,6 +180,30 @@ body {
     font: inherit;
 }
 
+/* "Listen" button under each answer */
+.listen {
+    margin-top: 8px;
+    padding: 4px 10px;
+    border: 1px solid #ddd;
+    border-radius: var(--corner);
+    background: white;
+    color: var(--main-color);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.listen:hover {
+    background: var(--page-color);
+}
+
+/* Microphone button: grey normally, red while recording */
+.mic {
+    background: #64748b;
+}
+.mic.recording {
+    background: #dc2626;
+}
+
 /* ---------- Phones: stack the panels ---------- */
 @media (max-width: 700px) {
     body { flex-direction: column; height: auto; }

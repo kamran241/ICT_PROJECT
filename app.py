@@ -9,6 +9,7 @@ from kamran import chat_db
 from kamran.chroma_pdf import process_pdf
 from kamran.llm import LLMConfigurationError, LLMRequestError, generate_answer
 from kamran.reterivial import retrieve_top_k
+from roshani_saeed.stt import speech_to_text
 
 load_dotenv(Path(__file__).resolve().with_name(".env"))
 
@@ -58,6 +59,23 @@ def upload_pdf():
         except ValueError as error:
             return jsonify(error=str(error)), 400
     return jsonify(status="indexed", filename=filename, chunks=chunks), 201
+
+
+# Speech-to-text: the browser sends a voice recording, we send back the words as text.
+@app.route("/api/stt/", methods=["POST"])
+def stt():
+    audio = request.files.get("audio")
+    if audio is None:
+        return jsonify(error="No recording was sent."), 400
+
+    with TemporaryDirectory() as temp_dir:  # The recording is deleted after we read it.
+        audio_path = Path(temp_dir) / "recording.webm"
+        audio.save(audio_path)
+        try:
+            text = speech_to_text(str(audio_path))
+        except ValueError as error:  # Nothing was said in the recording.
+            return jsonify(error=str(error)), 400
+    return jsonify(text=text), 200
 
 
 @app.route("/api/search/", methods=["POST"])

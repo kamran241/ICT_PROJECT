@@ -32,9 +32,50 @@ function addMessage(type, text, sources = []) {
         bubble.append(from);
     }
 
+    // Every answer gets a "Listen" button that reads it out loud
+    if (type === "bot") {
+        bubble.append(listenButton(text));
+    }
+
     messages.append(bubble);
     messages.scrollTop = messages.scrollHeight;
     return bubble;
+}
+
+// Text-to-speech: a button that reads the answer with the browser's built-in voice
+function listenButton(text) {
+    const button = document.createElement("button");
+    button.className = "listen";
+    button.textContent = "🔊 Listen";
+
+    button.onclick = () => {
+        // Already talking? Then this click means "stop".
+        if (speechSynthesis.speaking) {
+            speechSynthesis.cancel();
+            button.textContent = "🔊 Listen";
+            return;
+        }
+        // Say the answer piece by piece: the voice pauses between pieces
+        // instead of reading the punctuation out loud.
+        const pieces = speakablePieces(text);
+        pieces.forEach((piece, i) => {
+            const speech = new SpeechSynthesisUtterance(piece);
+            if (i === pieces.length - 1) speech.onend = () => (button.textContent = "🔊 Listen");
+            speechSynthesis.speak(speech); // the browser queues them in order
+        });
+        button.textContent = "⏹ Stop";
+    };
+    return button;
+}
+
+// Turn an answer into clean pieces of speech, with no symbols to read out.
+// "Hello! BI = data -> insights (page 1)."  becomes  ["Hello", "BI data insights page 1"]
+function speakablePieces(text) {
+    return text
+        .split(/[.,?!;:\n]+(?!\d)/) // cut at punctuation (but keep numbers like 0.85 whole)
+        .map((piece) => piece.replace(/[^\p{L}\p{N}\s.%]/gu, " ")) // remove every other symbol
+        .map((piece) => piece.replace(/\s+/g, " ").trim()) // tidy the spaces
+        .filter((piece) => piece !== ""); // skip empty pieces
 }
 
 function showWelcome() {
@@ -99,7 +140,7 @@ document.getElementById("chat-form").onsubmit = async (event) => {
     if (chatId === null) messages.innerHTML = ""; // remove the welcome text
     addMessage("user", question);
     questionBox.value = "";
-    const waiting = addMessage("bot", "Thinking...");
+    const waiting = addMessage("bot waiting", "Thinking..."); // "waiting" = no Listen button
 
     const response = await fetch("/api/chat/", {
         method: "POST",
@@ -135,5 +176,55 @@ pdfFile.onchange = async () => {
     uploadStatus.textContent = response.ok ? `${data.filename} is ready!` : data.error;
     pdfFile.value = "";
 };
+
+// ---------- Speak your question (speech-to-text) ----------
+const micButton = document.getElementById("mic-button");
+let recorder = null; // the browser's voice recorder, null when not recording
+let pieces = []; // the recorded sound arrives in small pieces
+
+micButton.onclick = async () => {
+    // Second click: stop recording (the "onstop" code below then runs)
+    if (recorder) {
+        recorder.stop();
+        return;
+    }
+
+    // First click: ask to use the microphone and start recording
+    const microphone = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!microphone) {
+        alert("Please allow the microphone to speak your question.");
+        return;
+    }
+    recorder = new MediaRecorder(microphone);
+    pieces = [];
+    recorder.ondataavailable = (event) => pieces.push(event.data);
+    recorder.onstop = () => {
+        microphone.getTracks().forEach((track) => track.stop()); // turn the microphone off
+        recorder = null;
+        micButton.classList.remove("recording");
+        sendRecording(new Blob(pieces, { type: "audio/webm" }));
+    };
+    recorder.start();
+    micButton.classList.add("recording"); // button turns red
+};
+
+// Send the recording to the server and put the words in the question box
+async function sendRecording(recording) {
+    questionBox.value = "";
+    questionBox.placeholder = "Listening to your recording...";
+
+    const form = new FormData();
+    form.append("audio", recording);
+    const response = await fetch("/api/stt/", { method: "POST", body: form });
+    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+
+    questionBox.placeholder = "Ask a question about your PDF...";
+    if (response.ok) {
+        questionBox.value = data.text; // check the text, then press Send
+        questionBox.focus();
+    } else {
+        alert(data.error);
+    }
+}
 
 newChat();

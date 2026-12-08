@@ -1,10 +1,6 @@
 flask
-requests
 python-dotenv
-deep-translator
 chromadb
 sentence-transformers
 pymupdf
 groq
-faster-whisper
-pyttsx3

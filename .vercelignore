@@ -1,0 +1,6 @@
+venv/
+chroma_db/
+database/
+uploads/
+presentation/node_modules/
+presentation/dist/

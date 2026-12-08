@@ -1,0 +1,832 @@
+import * as THREE from 'three';
+
+/**
+ * One animated 3D scene per slide.
+ *
+ * `update(u, t)` is a pure function of `u` (the step being explained: 0 → number of steps,
+ * fractional while a step animates) and `t` (seconds, for idle spinning). Because it only
+ * depends on u, jumping to a step or replaying the loop always draws the right picture.
+ */
+export type SceneHandle = {
+  group: THREE.Group;
+  update: (u: number, t: number) => void;
+};
+
+export type SceneName =
+  | 'overview'
+  | 'upload'
+  | 'chunk'
+  | 'embeddings'
+  | 'retrieve'
+  | 'generate'
+  | 'memory'
+  | 'boundaries';
+
+/* ------------------------------------------------------------------ helpers */
+
+const GREEN = '#178a5c';
+const RED = '#d23b3b';
+const PAPER = '#ffffff';
+const INK = '#2b2433'; // dark text and lines on the cream page
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smooth = (x: number) => {
+  const c = clamp01(x);
+  return c * c * (3 - 2 * c);
+};
+/** Eased 0 → 1 while u moves from a to b. */
+const seg = (u: number, a: number, b: number) => smooth((u - a) / (b - a));
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
+const mix = (a: THREE.Vector3, b: THREE.Vector3, k: number) => a.clone().lerp(b, k);
+
+/** Seeded random numbers, so every replay looks identical. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Fade an object and everything inside it (alpha 0 hides it). */
+function fade(obj: THREE.Object3D, alpha: number) {
+  obj.visible = alpha > 0.01;
+  obj.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!m) return;
+    (Array.isArray(m) ? m : [m]).forEach((mat) => {
+      if (mat.userData.base === undefined) mat.userData.base = mat.opacity;
+      mat.transparent = true;
+      mat.opacity = mat.userData.base * alpha;
+    });
+  });
+}
+
+function tint(obj: THREE.Mesh, color: THREE.ColorRepresentation) {
+  const mat = obj.material as THREE.MeshStandardMaterial;
+  mat.color.set(color);
+  if (mat.emissive) mat.emissive.set(color);
+}
+
+function glow(color: THREE.ColorRepresentation, opacity = 1, emissive = 0.45) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: emissive,
+    roughness: 0.35,
+    metalness: 0.1,
+    transparent: true,
+    opacity,
+  });
+}
+
+function box(w: number, h: number, d: number, color: THREE.ColorRepresentation, opacity = 1) {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glow(color, opacity));
+}
+
+function orb(color: THREE.ColorRepresentation, r = 0.07, emissive = 0.9) {
+  return new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), glow(color, 1, emissive));
+}
+
+/** Text that always faces the camera. `size` is the text height in scene units. */
+function label(
+  text: string,
+  opts: { size?: number; color?: string; bg?: string; bold?: boolean } = {},
+) {
+  const size = (opts.size ?? 0.17) * 1.2; // 1.2 = readable on a projector
+  const px = 64;
+  const font = `${opts.bold ? 700 : 500} ${px}px "DM Sans", "Segoe UI", sans-serif`;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = font;
+  const padX = opts.bg ? px * 0.5 : 6;
+  const w = Math.ceil(ctx.measureText(text).width + padX * 2);
+  const h = Math.ceil(px * (opts.bg ? 1.6 : 1.35));
+  canvas.width = w;
+  canvas.height = h;
+  ctx.font = font;
+  if (opts.bg) {
+    ctx.fillStyle = opts.bg;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, h * 0.32);
+    ctx.fill();
+  }
+  ctx.fillStyle = opts.color ?? (opts.bg ? '#ffffff' : INK);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, padX, h / 2 + 3);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }),
+  );
+  sprite.renderOrder = 10; // labels draw on top of the 3D shapes
+  sprite.scale.set((size * w) / h, size * (opts.bg ? 1.6 / 1.35 : 1), 1);
+  sprite.userData.baseScale = sprite.scale.clone();
+  return sprite;
+}
+
+/** A sheet of paper with grey "text lines" (`userData.bars`). */
+function paper(w: number, h: number, lines: number, lineColor: THREE.ColorRepresentation = '#8f86b8') {
+  const group = new THREE.Group();
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), glow(PAPER, 1, 0.08));
+  group.add(sheet);
+  const bars: THREE.Mesh[] = [];
+  for (let i = 0; i < lines; i += 1) {
+    const lw = w * 0.72 * (i === lines - 1 ? 0.55 : i % 3 === 2 ? 0.82 : 1);
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(lw, h * 0.045, 0.01),
+      new THREE.MeshBasicMaterial({ color: lineColor, transparent: true }),
+    );
+    bar.position.set(-w * 0.36 + lw / 2, h * 0.36 - (i * h * 0.72) / Math.max(1, lines - 1), 0.016);
+    group.add(bar);
+    bars.push(bar);
+  }
+  group.userData.sheet = sheet;
+  group.userData.bars = bars;
+  return group;
+}
+
+/** The classic "database" icon: stacked discs (`userData.discs`). */
+function database(color: THREE.ColorRepresentation, r = 0.45, discs = 3) {
+  const group = new THREE.Group();
+  const list: THREE.Mesh[] = [];
+  for (let i = 0; i < discs; i += 1) {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.2, 40), glow(color, 0.85, 0.35));
+    disc.position.y = i * 0.26;
+    disc.rotation.x = 0.28;
+    group.add(disc);
+    list.push(disc);
+  }
+  group.userData.discs = list;
+  return group;
+}
+
+/** The AI model: a spinning wireframe crystal around a glowing core. */
+function llmCore(color: THREE.ColorRepresentation, r = 0.5) {
+  const group = new THREE.Group();
+  const shell = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(r, 1),
+    new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0.7 }),
+  );
+  const heart = orb(color, r * 0.42, 1.2);
+  group.add(shell, heart);
+  group.userData.shell = shell;
+  group.userData.heart = heart;
+  return group;
+}
+
+/** Outline box for a "window" or "server". */
+function frame(w: number, h: number, color: THREE.ColorRepresentation, fill = 0.07) {
+  const group = new THREE.Group();
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: fill, depthWrite: false }),
+  );
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, h)),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 }),
+  );
+  group.add(back, edges);
+  return group;
+}
+
+let dotTexture: THREE.Texture | null = null;
+function roundDot() {
+  if (dotTexture) return dotTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.55, 'rgba(255,255,255,0.9)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  dotTexture = new THREE.CanvasTexture(canvas);
+  dotTexture.userData.shared = true; // reused by every scene, never disposed
+  return dotTexture;
+}
+
+/** A cloud of dots = many stored chunk vectors. */
+function pointCloud(positions: THREE.Vector3[], color: THREE.ColorRepresentation, size = 0.08, opacity = 0.6) {
+  const geometry = new THREE.BufferGeometry().setFromPoints(positions);
+  return new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({
+      color,
+      size,
+      map: roundDot(),
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    }),
+  );
+}
+
+function randomBall(count: number, radius: number, seed: number, avoid?: { at: THREE.Vector3; r: number }) {
+  const random = rng(seed);
+  const points: THREE.Vector3[] = [];
+  while (points.length < count) {
+    const p = v(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1);
+    if (p.length() > 1) continue;
+    p.multiplyScalar(radius);
+    if (avoid && p.distanceTo(avoid.at) < avoid.r) continue;
+    points.push(p);
+  }
+  return points;
+}
+
+/** A thick line (WebGL lines are always 1px) that can grow from a to b. */
+const UP = v(0, 1, 0);
+function beam(color: THREE.ColorRepresentation, radius = 0.014, opacity = 0.9) {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 1, 1, 8),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity }),
+  );
+  mesh.userData.radius = radius;
+  return mesh;
+}
+function setBeam(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) {
+  const dir = b.clone().sub(a);
+  const length = dir.length();
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  if (length > 1e-6) mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+  const r = mesh.userData.radius as number;
+  mesh.scale.set(r, Math.max(length, 1e-4), r);
+}
+
+/** Grow or shrink an object; labels keep their width-to-height shape. */
+function resize(obj: THREE.Object3D, k: number) {
+  const base = obj.userData.baseScale as THREE.Vector3 | undefined;
+  if (base) obj.scale.copy(base).multiplyScalar(k);
+  else obj.scale.setScalar(k);
+}
+
+function add(group: THREE.Object3D, obj: THREE.Object3D, at?: THREE.Vector3) {
+  if (at) obj.position.copy(at);
+  group.add(obj);
+  return obj;
+}
+
+/* ------------------------------------------------------------------ scenes */
+
+/** Cover: the whole RAG pipeline, one station per step. */
+function overviewScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const P = [v(-1.3, 1.75), v(1.3, 0.88), v(-1.3, 0), v(1.3, -0.88), v(-1.3, -1.76)];
+
+  const doc = paper(0.5, 0.66, 5);
+  const chunks = new THREE.Group();
+  ['#1f9e85', '#d9733f', '#c4487f'].forEach((c, i) => {
+    add(chunks, box(0.56, 0.14, 0.08, c), v((i - 1) * 0.07, (1 - i) * 0.2, 0));
+  });
+  const cloud = pointCloud(randomBall(45, 0.42, 3), accent, 0.09, 0.9);
+  const core = llmCore(accent, 0.36);
+  const db = database(accent, 0.3, 3);
+  db.children.forEach((c) => (c.position.y -= 0.26));
+
+  const stations: THREE.Object3D[] = [doc, chunks, cloud, core, db];
+  const names = ['1 · Upload a PDF', '2 · Cut text into chunks', '3 · Turn chunks into vectors', '4 · Search + AI answer', '5 · Remember the chat'];
+  const labels = stations.map((station, i) => {
+    add(group, station, P[i]);
+    return add(group, label(names[i], { size: 0.17, bg: '#3d3550' }), P[i].clone().add(v(P[i].x < 0 ? 1.3 : -1.3, 0, 0.3)));
+  });
+
+  const beams = P.slice(0, -1).map(() => add(group, beam(accent, 0.016)) as THREE.Mesh);
+  const packet = add(group, orb(INK, 0.07, 1.4));
+
+  return {
+    group,
+    update(u, t) {
+      stations.forEach((station, i) => {
+        const on = seg(u, i, i + 0.35);
+        const active = Math.min(Math.floor(u), 4) === i;
+        station.scale.setScalar(lerp(0.65, 1, on) * (active ? 1 + 0.07 * Math.sin(t * 5) : 1));
+        fade(station, lerp(0.18, 1, on));
+        fade(labels[i], lerp(0.25, 1, on));
+      });
+      beams.forEach((b, i) => {
+        const k = seg(u, i + 0.45, i + 1);
+        setBeam(b, P[i], mix(P[i], P[i + 1], k));
+        fade(b, k > 0 ? 0.65 : 0);
+      });
+      const i = Math.min(Math.floor(u), 3);
+      packet.position.copy(mix(P[i], P[i + 1], seg(u, i + 0.45, i + 1)));
+      fade(packet, u < 4 ? 1 : 0);
+      cloud.rotation.y = t * 0.4;
+      core.rotation.set(t * 0.3, t * 0.5, 0);
+    },
+  };
+}
+
+/** Upload: browser → Flask → temporary file → PyMuPDF reads each page. */
+function uploadScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const browserAt = v(-1.3, 1.15);
+  const serverAt = v(1.3, 1.15);
+
+  const browser = add(group, frame(1.7, 1.2, '#a3a5bf'), browserAt);
+  add(browser, box(1.7, 0.13, 0.01, '#a3a5bf', 0.5), v(0, 0.535, 0));
+  add(group, label('Your browser', { size: 0.15, color: '#5b5266' }), browserAt.clone().add(v(0, 0.82)));
+
+  const server = add(group, frame(1.25, 1.0, accent, 0.1), serverAt);
+  add(group, label('Flask server · app.py', { size: 0.15, color: '#5b5266' }), serverAt.clone().add(v(0, 0.72)));
+  const check = add(group, label('✓ it is a PDF · under 25 MB', { size: 0.14, color: GREEN }), v(1.3, 0.42));
+
+  const temp = add(group, paper(0.42, 0.56, 4, '#8c8c9c'), v(1.3, -0.3));
+  const tempLabel = add(group, label('temporary copy · deleted after reading', { size: 0.12, color: '#5b5266' }), v(1.1, -0.72));
+
+  const ends = [v(-1.55, -1.45), v(0, -1.45), v(1.55, -1.45)];
+  const pages = ends.map(() => add(group, paper(0.62, 0.82, 6)));
+  const pageLabels = ends.map((at, i) =>
+    add(group, label(`page ${i + 1} → text`, { size: 0.14, color: accent }), at.clone().add(v(0, -0.6))),
+  );
+  const grey = new THREE.Color('#8f86b8');
+  const lit = new THREE.Color(accent);
+
+  return {
+    group,
+    update(u, t) {
+      const toServer = seg(u, 0.9, 1.6);
+      const spread = seg(u, 3.0, 3.6);
+      pages.forEach((page, i) => {
+        const start = browserAt.clone().add(v(i * 0.08 - 0.08, -0.05 - i * 0.04, 0.05 * i));
+        const inServer = serverAt.clone().add(v(i * 0.06 - 0.06, -0.04 * i, 0.08 + 0.04 * i));
+        page.position.copy(mix(mix(start, inServer, toServer), ends[i], spread));
+        page.scale.setScalar(lerp(lerp(0.72, 0.6, toServer), 1, spread));
+        page.rotation.y = Math.sin(t * 0.8 + i) * 0.08 * spread;
+        (page.userData.bars as THREE.Mesh[]).forEach((bar, j) => {
+          const k = seg(u, 3.35 + i * 0.12 + j * 0.05, 3.55 + i * 0.12 + j * 0.05);
+          (bar.material as THREE.MeshBasicMaterial).color.copy(grey).lerp(lit, k);
+        });
+        fade(pageLabels[i], seg(u, 3.5 + i * 0.12, 3.8 + i * 0.12));
+      });
+      server.scale.setScalar(1 + 0.04 * Math.sin(t * 6) * (u > 1 && u < 2 ? 1 : 0));
+      fade(check, seg(u, 1.4, 1.75));
+      const tempOn = seg(u, 2.0, 2.5) * (1 - seg(u, 3.55, 3.95));
+      fade(temp, tempOn);
+      fade(tempLabel, tempOn);
+      temp.position.y = lerp(0.2, -0.3, seg(u, 2.0, 2.5));
+    },
+  };
+}
+
+/** Chunk & index: page text → overlapping chunks → MiniLM → vectors → ChromaDB. */
+function chunkScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const colors = ['#1f9e85', '#d9733f', '#c4487f', accent];
+  const random = rng(11);
+
+  const strip = add(group, new THREE.Group());
+  for (let i = 0; i < 12; i += 1) add(strip, box(0.32, 0.07, 0.03, '#a39cc7'), v(-2.06 + i * 0.375, 1.7));
+  const stripLabel = add(group, label('page text (extra spaces removed)', { size: 0.14, color: '#5b5266' }), v(0, 2.02));
+
+  const chunkAt = colors.map((_, i) => v(-1.65 + i * 1.1, 1.0 + (i % 2 ? -0.09 : 0.09), i * 0.01));
+  const chunks = colors.map((c, i) => add(group, box(1.2, 0.26, 0.06, c, 0.92), chunkAt[i]) as THREE.Mesh);
+  const chunkLabels = chunkAt.map((at, i) => add(group, label(`chunk ${i + 1}`, { size: 0.12, color: '#5b5266' }), at.clone().add(v(0, 0.27))));
+  const overlaps = [0, 1, 2].map((i) =>
+    add(group, box(0.1, 0.42, 0.08, INK, 0.85), v(-1.1 + i * 1.1, 1.0, 0.05)),
+  );
+  const info = add(group, label('≈ 800 characters each · neighbours share 150 (dark = overlap)', { size: 0.12, color: '#5b5266' }), v(0, 0.62));
+
+  const ringAt = v(0, -0.02);
+  const ring = add(group, new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 12, 48), glow(accent, 1, 0.9)), ringAt);
+  const ringLabel = add(group, label('MiniLM model', { size: 0.14, color: accent, bold: true }), v(1.15, -0.02));
+
+  const vectorAt = colors.map((_, i) => v(-1.65 + i * 1.1, -0.72));
+  const vectors = colors.map((c, i) => {
+    const vec = add(group, new THREE.Group(), vectorAt[i]);
+    for (let j = 0; j < 9; j += 1) {
+      const h = (random() * 2 - 1) * 0.26;
+      const bar = add(vec, box(0.05, Math.max(Math.abs(h), 0.03), 0.04, c), v(-0.24 + j * 0.06, h / 2));
+      bar.userData.h = h;
+    }
+    return vec;
+  });
+  const vectorLabel = add(group, label('[0.12, −0.48, 0.33, …]  each chunk = 384 numbers', { size: 0.13, color: '#5b5266' }), v(0, -1.12));
+
+  const dbAt = v(0, -1.95);
+  const db = add(group, database(accent, 0.42, 3), dbAt);
+  const dbLabel = add(group, label('ChromaDB: text + vector + page no.', { size: 0.13, color: '#5b5266' }), v(1.45, -1.7));
+
+  return {
+    group,
+    update(u, t) {
+      strip.children.forEach((bar, i) => fade(bar, seg(u, i * 0.04, i * 0.04 + 0.3) * (1 - seg(u, 1.0, 1.5))));
+      fade(stripLabel, seg(u, 0, 0.3) * (1 - seg(u, 1.0, 1.4)));
+
+      const cut = seg(u, 1.0, 1.7);
+      chunks.forEach((chunk, i) => {
+        const a = 2.0 + i * 0.22;
+        const intoRing = seg(u, a, a + 0.3);
+        const from = v(chunkAt[i].x, 1.7, 0);
+        chunk.position.copy(mix(mix(from, chunkAt[i], cut), ringAt, intoRing));
+        chunk.scale.set(lerp(0.94, 1, cut) * lerp(1, 0.25, intoRing), lerp(0.35, 1, cut), 1);
+        fade(chunk, cut * (1 - seg(u, a + 0.22, a + 0.32)));
+        fade(chunkLabels[i], seg(u, 1.4, 1.8) * (1 - seg(u, 1.95, 2.1)));
+
+        const out = seg(u, a + 0.3, a + 0.6);
+        const intoDb = seg(u, 3.0 + i * 0.15, 3.5 + i * 0.15);
+        vectors[i].position.copy(mix(mix(ringAt, vectorAt[i], out), dbAt.clone().add(v(0, 0.55)), intoDb));
+        vectors[i].scale.setScalar(lerp(0.3, 1, out) * lerp(1, 0.25, intoDb));
+        fade(vectors[i], out * (1 - seg(u, 3.35 + i * 0.15, 3.5 + i * 0.15)));
+      });
+      overlaps.forEach((o) => fade(o, seg(u, 1.55, 1.85) * (1 - seg(u, 1.95, 2.15))));
+      fade(info, seg(u, 1.5, 1.85) * (1 - seg(u, 2.6, 2.9)));
+
+      const ringBusy = u > 2 && u < 3 ? 1 : 0;
+      ring.rotation.set(t * 0.5, t * 0.9 * (1 + ringBusy * 3), 0);
+      fade(ring, lerp(0.35, 1, seg(u, 1.8, 2.05)));
+      fade(ringLabel, lerp(0.3, 1, seg(u, 1.8, 2.05)));
+      fade(vectorLabel, seg(u, 2.55, 2.85));
+
+      fade(db, lerp(0.3, 1, seg(u, 2.85, 3.1)));
+      db.scale.setScalar(1 + 0.05 * Math.sin(t * 6) * (u > 3 && u < 3.9 ? 1 : 0));
+      fade(dbLabel, seg(u, 3.1, 3.4));
+    },
+  };
+}
+
+/** Embeddings explained: meaning becomes position in space. */
+function embeddingsScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const space = add(group, new THREE.Group());
+  space.rotation.x = 0.12;
+
+  [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)].forEach((axis) => {
+    const b = add(space, beam('#8c8aa3', 0.006, 0.35)) as THREE.Mesh;
+    setBeam(b, axis.clone().multiplyScalar(-1.7), axis.clone().multiplyScalar(1.7));
+  });
+
+  const clusters = [
+    { name: 'money words', color: GREEN, center: v(1.15, 0.55, 0.2), words: ['sales', 'revenue', 'profit'] },
+    { name: 'BI words', color: accent, center: v(-1.1, 0.5, -0.3), words: ['dashboard', 'report', 'KPI'] },
+    { name: 'animal words', color: '#d9733f', center: v(0.1, -1.1, 0.4), words: ['cat', 'dog', 'puppy'] },
+  ];
+  const offsets = [v(-0.3, 0.22, 0.1), v(0.32, 0.04, -0.15), v(0.02, -0.3, 0.2)];
+  const wordAt: Record<string, THREE.Vector3> = {};
+  const halos: THREE.Object3D[] = [];
+  const clusterLabels: THREE.Object3D[] = [];
+  clusters.forEach((cluster) => {
+    cluster.words.forEach((word, i) => {
+      const at = cluster.center.clone().add(offsets[i]);
+      wordAt[word] = at;
+      add(space, orb(cluster.color, 0.065), at);
+      add(space, label(word, { size: 0.14 }), at.clone().add(v(0, 0.16)));
+    });
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 28, 18),
+      new THREE.MeshBasicMaterial({ color: cluster.color, transparent: true, opacity: 0.13, depthWrite: false }),
+    );
+    halos.push(add(space, halo, cluster.center));
+    clusterLabels.push(
+      add(space, label(cluster.name, { size: 0.13, color: cluster.color, bold: true }), cluster.center.clone().add(v(0, -0.78))),
+    );
+  });
+
+  const sentence = add(group, label('“Sales grew 20%”', { size: 0.17, bg: '#2c2f45' }), v(0, 1.95));
+  const numbers = add(group, label('[0.21, −0.07, 0.64, …]  384 numbers', { size: 0.15, bg: '#2c2f45', color: GREEN }), v(0, 1.95));
+  const newPoint = add(space, orb(INK, 0.09, 1.4));
+  const newTarget = clusters[0].center.clone().add(v(0.05, -0.08, -0.28));
+
+  const far = add(space, beam(RED, 0.012)) as THREE.Mesh;
+  const farLabel = add(space, label('far apart = unrelated', { size: 0.14, color: RED }), mix(wordAt.profit, wordAt.puppy, 0.5).add(v(0.45, 0)));
+
+  const origin = v(0, 0, 0);
+  const arrowA = add(space, beam(GREEN, 0.014)) as THREE.Mesh;
+  const arrowB = add(space, beam(GREEN, 0.014)) as THREE.Mesh;
+  const arrowC = add(space, beam(RED, 0.012, 0.7)) as THREE.Mesh;
+  const closeLabel = add(space, label('small angle · distance 0.08 → similar', { size: 0.13, color: GREEN }), v(1.0, 1.25, 0.2));
+  const farAngle = add(space, label('distance 0.91 → unrelated', { size: 0.13, color: RED }), v(0.6, -1.65, 0.4));
+  const originDot = add(space, orb(INK, 0.045), origin);
+
+  return {
+    group,
+    update(u, t) {
+      space.rotation.y = Math.sin(t * 0.25) * 0.45;
+
+      fade(sentence, seg(u, 0, 0.25) * (1 - seg(u, 0.4, 0.55)));
+      fade(numbers, seg(u, 0.4, 0.55) * (1 - seg(u, 0.95, 1.1)));
+      newPoint.position.copy(mix(v(0, 1.85, 0), newTarget, seg(u, 0.55, 0.95)));
+      fade(newPoint, seg(u, 0.45, 0.6));
+
+      halos.forEach((h, i) => fade(h, seg(u, 1.0 + i * 0.15, 1.4 + i * 0.15)));
+      clusterLabels.forEach((l, i) => fade(l, seg(u, 1.1 + i * 0.15, 1.5 + i * 0.15)));
+
+      const k = seg(u, 2.0, 2.6) * (1 - seg(u, 3.0, 3.25));
+      setBeam(far, wordAt.profit, mix(wordAt.profit, wordAt.puppy, seg(u, 2.0, 2.6)));
+      fade(far, k > 0 ? 1 : 0);
+      fade(farLabel, seg(u, 2.45, 2.75) * (1 - seg(u, 3.0, 3.25)));
+
+      const a = seg(u, 3.0, 3.4);
+      setBeam(arrowA, origin, mix(origin, wordAt.sales, a));
+      setBeam(arrowB, origin, mix(origin, wordAt.revenue, a));
+      setBeam(arrowC, origin, mix(origin, wordAt.dog, seg(u, 3.35, 3.7)));
+      fade(arrowA, a > 0 ? 1 : 0);
+      fade(arrowB, a > 0 ? 1 : 0);
+      fade(arrowC, u > 3.35 ? 1 : 0);
+      fade(originDot, a);
+      fade(closeLabel, seg(u, 3.3, 3.55));
+      fade(farAngle, seg(u, 3.6, 3.85));
+    },
+  };
+}
+
+/** Question & retrieve: the question becomes a point, the nearest chunks are picked, weak ones dropped. */
+function retrieveScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const space = add(group, new THREE.Group(), v(0, -0.3));
+  const q = v(0.25, 0, 0.2);
+
+  add(space, pointCloud(randomBall(120, 1.8, 7, { at: q, r: 1.15 }), accent, 0.08, 0.45));
+  const neighbours = [
+    { at: q.clone().add(v(0.45, 0.25, 0.1)), d: '0.31', keep: true },
+    { at: q.clone().add(v(-0.36, 0.42, -0.2)), d: '0.42', keep: true },
+    { at: q.clone().add(v(-0.2, -0.52, 0.15)), d: '0.55', keep: true },
+    { at: q.clone().add(v(0.92, -0.45, -0.2)), d: '0.88', keep: false },
+    { at: q.clone().add(v(-0.98, -0.18, 0.35)), d: '0.91', keep: false },
+  ];
+  const dots = neighbours.map((n) => add(space, orb(accent, 0.075, 0.6), n.at) as THREE.Mesh);
+  const beams = neighbours.map(() => add(space, beam(INK, 0.011, 0.85)) as THREE.Mesh);
+  const numbers = neighbours.map((n) => add(space, label(n.d, { size: 0.13 }), n.at.clone().add(v(0, 0.17))));
+  const verdicts = neighbours.map((n) =>
+    add(space, label(n.keep ? `${n.d} ✓ keep` : `${n.d} ✗ drop`, { size: 0.13, color: n.keep ? GREEN : RED, bold: true }), n.at.clone().add(v(0, 0.17))),
+  );
+
+  const query = add(space, orb(INK, 0.11, 1.5), q);
+  const queryHalo = add(space, new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.18, depthWrite: false })), q);
+  const queryLabel = add(space, label('your question as a vector', { size: 0.13, color: INK }), q.clone().add(v(0, -0.28)));
+
+  const limit = add(space, new THREE.Group(), q);
+  add(limit, new THREE.Mesh(new THREE.SphereGeometry(0.8, 28, 18), new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.08, depthWrite: false })));
+  add(limit, new THREE.Mesh(new THREE.SphereGeometry(0.8, 18, 12), new THREE.MeshBasicMaterial({ color: GREEN, wireframe: true, transparent: true, opacity: 0.18 })));
+  const limitLabel = add(group, label('keep only distance ≤ 0.85', { size: 0.14, color: GREEN, bold: true }), v(0, -2.05));
+
+  const question = add(group, label('“What is business intelligence?”', { size: 0.17, bg: '#3d3550' }), v(0, 1.95));
+  const cloudLabel = add(group, label('every dot = one stored chunk', { size: 0.13, color: '#5b5266' }), v(-1.35, 1.45));
+
+  return {
+    group,
+    update(u, t) {
+      space.rotation.y = Math.sin(t * 0.2) * 0.35;
+      fade(cloudLabel, 1 - seg(u, 1.0, 1.3));
+
+      const drop = seg(u, 1.0, 1.6);
+      fade(question, seg(u, 0, 0.35) * (1 - seg(u, 1.35, 1.6)));
+      question.position.set(0, lerp(2.15, 1.95, seg(u, 0, 0.35)) - drop * 1.5, 0);
+      fade(query, seg(u, 1.35, 1.7));
+      query.scale.setScalar(lerp(0.3, 1, seg(u, 1.35, 1.7)) * (1 + 0.06 * Math.sin(t * 5)));
+      fade(queryHalo, seg(u, 1.35, 1.7));
+      fade(queryLabel, seg(u, 1.55, 1.9) * (1 - seg(u, 2.0, 2.2)));
+
+      const judge = seg(u, 3.0, 3.4);
+      neighbours.forEach((n, i) => {
+        const a = 2.0 + i * 0.15;
+        const grow = seg(u, a, a + 0.4);
+        setBeam(beams[i], q, mix(q, n.at, grow));
+        const verdictColor = n.keep ? GREEN : RED;
+        tint(dots[i], new THREE.Color(accent).lerp(new THREE.Color('#ffffff'), grow * 0.5).lerp(new THREE.Color(verdictColor), judge));
+        dots[i].scale.setScalar(lerp(1, 1.4, grow));
+        (beams[i].material as THREE.MeshBasicMaterial).color.set(INK).lerp(new THREE.Color(verdictColor), judge);
+        const keepAlpha = n.keep ? 1 : lerp(1, 0.3, judge);
+        fade(beams[i], grow > 0 ? keepAlpha : 0);
+        fade(dots[i], lerp(0.55, 1, grow) * keepAlpha);
+        fade(numbers[i], seg(u, a + 0.3, a + 0.5) * (1 - judge));
+        fade(verdicts[i], judge);
+      });
+      fade(limit, judge);
+      fade(limitLabel, judge);
+    },
+  };
+}
+
+/** Generate & cite: question + passages + rules + history → Groq → answer with page chips. */
+function generateScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const coreAt = v(0.75, 0.45);
+  const core = add(group, llmCore(accent, 0.6), coreAt);
+  const coreLabel = add(group, label('Groq AI · gpt-oss-120b', { size: 0.15, color: accent, bold: true }), coreAt.clone().add(v(0, 0.88)));
+  const tempLabel = add(group, label('temperature 0.2 = stick to the facts', { size: 0.12, color: '#5b5266' }), coreAt.clone().add(v(0, -0.82)));
+
+  const cards = [
+    { text: 'Question: What is BI?', color: INK },
+    { text: 'Passage · page 1', color: accent },
+    { text: 'Passage · page 3', color: accent },
+    { text: 'Passage · page 5', color: accent },
+    { text: 'Rules: use only the PDFs', color: '#c9971f' },
+    { text: 'History: last 6 messages', color: '#1f9e85' },
+  ];
+  const cardAt = cards.map((_, i) => v(-1.6, 1.8 - i * 0.6 - (i >= 4 ? 0.12 : 0)));
+  const cardGroups = cards.map((card, i) => {
+    const c = add(group, new THREE.Group(), cardAt[i]);
+    add(c, box(1.45, 0.44, 0.04, '#fffaf0', 0.95));
+    add(c, box(0.06, 0.44, 0.05, card.color), v(-0.7, 0, 0.01));
+    add(c, label(card.text, { size: 0.12 }), v(0.04, 0, 0.05));
+    return c;
+  });
+
+  const answerAt = v(0.75, -1.55);
+  const answer = add(group, new THREE.Group(), answerAt);
+  add(answer, box(2.3, 0.9, 0.04, '#fffaf0', 0.97));
+  add(answer, box(2.3, 0.05, 0.05, GREEN), v(0, 0.43, 0.01));
+  add(answer, label('Answer: BI turns company data into insights…', { size: 0.12 }), v(0, 0.2, 0.05));
+  [0, 1].forEach((j) => add(answer, box(j ? 1.3 : 1.9, 0.04, 0.02, '#6f7090'), v(j ? -0.3 : 0, -0.03 - j * 0.12, 0.03)));
+  const chips = ['page 1', 'page 3'].map((text, i) =>
+    add(answer, label(text, { size: 0.11, bg: accent, color: '#ffffff', bold: true }), v(-0.62 + i * 0.62, -0.32, 0.06)),
+  );
+
+  return {
+    group,
+    update(u, t) {
+      const thinking = u > 2 && u < 3.2 ? 1 : 0;
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 2, 3) * 4, 0);
+      core.scale.setScalar(lerp(0.75, 1, seg(u, 1.8, 2.1)) * (1 + 0.06 * Math.sin(t * 7) * thinking));
+      fade(core, lerp(0.35, 1, seg(u, 1.8, 2.1)));
+      fade(coreLabel, lerp(0.35, 1, seg(u, 1.8, 2.1)));
+      fade(tempLabel, seg(u, 2.3, 2.6));
+
+      cardGroups.forEach((card, i) => {
+        const show = i < 4 ? seg(u, i * 0.15, i * 0.15 + 0.4) : seg(u, 1.0 + (i - 4) * 0.25, 1.4 + (i - 4) * 0.25);
+        const a = 2.0 + i * 0.1;
+        const fly = seg(u, a, a + 0.5);
+        card.position.copy(mix(cardAt[i].clone().add(v(-0.5 * (1 - show), 0)), coreAt, fly));
+        card.scale.setScalar(lerp(1, 0.12, fly));
+        fade(card, show * (1 - seg(u, a + 0.38, a + 0.5)));
+      });
+
+      const out = seg(u, 3.0, 3.5);
+      answer.position.copy(mix(coreAt, answerAt, out));
+      answer.scale.setScalar(lerp(0.15, 1, out));
+      fade(answer, out);
+      chips.forEach((chip, i) => {
+        const pop = seg(u, 3.45 + i * 0.15, 3.7 + i * 0.15);
+        fade(chip, pop * out);
+      });
+    },
+  };
+}
+
+/** Chat memory: chat_id → load history → better follow-up search → save. */
+function memoryScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const dbAt = v(-1.55, -1.85);
+  const db = add(group, database(accent, 0.48, 4), dbAt);
+  const discs = db.userData.discs as THREE.Mesh[];
+  const dbTop = dbAt.clone().add(v(0, 0.9));
+  add(group, label('chats.db (SQLite)', { size: 0.14, color: '#5b5266' }), v(-0.35, -1.55));
+
+  const newQ = add(group, label('You: explain more', { size: 0.15, bg: '#5b4fc4' }), v(1.05, 1.85));
+  const chatId = add(group, label('chat_id: 1', { size: 0.12, bg: '#2c2f45', color: '#5b5266' }), v(1.05, 1.47));
+
+  const histQAt = v(-1.0, 1.0);
+  const histAAt = v(-0.6, 0.48);
+  const histQ = add(group, label('You: What is BI?', { size: 0.14, bg: '#5b4fc4' }), histQAt);
+  const histA = add(group, label('SmartBot: BI turns data into insights…', { size: 0.14, bg: '#2c2f45' }), histAAt);
+
+  const searchAt = v(0.45, -0.3);
+  const search = add(group, label('search: “What is BI? explain more”', { size: 0.15, bg: '#3d3550', color: GREEN }), searchAt);
+  const found = add(group, label('✓ finds the BI pages again', { size: 0.13, color: GREEN }), v(0.45, -0.68));
+  const linkA = add(group, beam(GREEN, 0.01)) as THREE.Mesh;
+  const linkB = add(group, beam(GREEN, 0.01)) as THREE.Mesh;
+
+  const newA = add(group, label('SmartBot: BI improves decisions…', { size: 0.14, bg: '#2c2f45' }), v(1.0, 1.0));
+  const saved = add(group, label('saved only after a successful answer', { size: 0.12, color: '#5b5266' }), v(0.5, -1.2));
+
+  return {
+    group,
+    update(u, t) {
+      const ask = seg(u, 0, 0.4);
+      fade(newQ, ask);
+      fade(chatId, seg(u, 0.4, 0.7));
+
+      const load = (k: number, at: THREE.Vector3, obj: THREE.Object3D) => {
+        obj.position.copy(mix(dbTop, at, k));
+        resize(obj, lerp(0.3, 1, k));
+      };
+      const qUp = seg(u, 1.0, 1.5);
+      const aUp = seg(u, 1.25, 1.75);
+      load(qUp, histQAt, histQ);
+      load(aUp, histAAt, histA);
+      const dim = 1 - 0.6 * seg(u, 3.0, 3.3);
+      fade(histQ, qUp * dim);
+      fade(histA, aUp * dim);
+      discs.slice(0, 3).forEach((d, i) => (d.scale.y = 1 + 0.25 * Math.sin(t * 6 + i) * (u > 1 && u < 1.8 ? 1 : 0)));
+
+      const merge = seg(u, 2.0, 2.5);
+      setBeam(linkA, histQAt, mix(histQAt, searchAt, merge));
+      setBeam(linkB, v(1.05, 1.75), mix(v(1.05, 1.75), searchAt, merge));
+      fade(linkA, merge > 0 ? 0.8 * (1 - seg(u, 3.0, 3.2)) : 0);
+      fade(linkB, merge > 0 ? 0.8 * (1 - seg(u, 3.0, 3.2)) : 0);
+      fade(search, seg(u, 2.4, 2.7) * (1 - seg(u, 3.0, 3.2)));
+      fade(found, seg(u, 2.65, 2.95) * (1 - seg(u, 3.0, 3.2)));
+
+      const answerIn = seg(u, 2.9, 3.15);
+      const sink = seg(u, 3.3, 3.8);
+      newQ.position.copy(mix(v(1.05, 1.85), dbTop, sink));
+      newA.position.copy(mix(v(1.0, 1.0), dbTop, seg(u, 3.4, 3.9)));
+      resize(newQ, lerp(1, 0.25, sink));
+      resize(newA, lerp(1, 0.25, seg(u, 3.4, 3.9)));
+      fade(newQ, ask * (1 - seg(u, 3.65, 3.8)));
+      fade(newA, answerIn * (1 - seg(u, 3.75, 3.9)));
+      fade(chatId, seg(u, 0.4, 0.7) * (1 - seg(u, 3.2, 3.4)));
+
+      const grow = seg(u, 3.7, 3.95);
+      discs[3].scale.set(1, Math.max(grow, 0.001), 1);
+      fade(discs[3], grow);
+      fade(saved, seg(u, 3.5, 3.8));
+    },
+  };
+}
+
+/** Boundaries & demo: text PDFs only, then follow the cited page. */
+function boundariesScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const textAt = v(-1.15, 1.0);
+  const scanAt = v(1.15, 1.0);
+  const textPage = add(group, paper(0.82, 1.08, 7), textAt);
+  const pageNo = add(group, label('page 4', { size: 0.12, color: '#5b5266' }), textAt.clone().add(v(0, 0.7)));
+  const textOk = add(group, label('✓ text PDF: can be read', { size: 0.13, color: GREEN, bold: true }), textAt.clone().add(v(0, -0.72)));
+
+  const scan = add(group, new THREE.Group(), scanAt);
+  const scanSheet = add(scan, new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.08, 0.02), glow('#cfcbd8', 1, 0.2))) as THREE.Mesh;
+  const random = rng(5);
+  for (let i = 0; i < 42; i += 1) {
+    const s = 0.05 + random() * 0.09;
+    const shade = new THREE.Color().setHSL(0.7, 0.05, 0.3 + random() * 0.4);
+    add(scan, box(s, s, 0.01, shade), v((random() - 0.5) * 0.66, (random() - 0.5) * 0.9, 0.016));
+  }
+  const scanBad = add(group, label('✗ scanned photo: no text (needs OCR)', { size: 0.13, color: RED, bold: true }), scanAt.clone().add(v(0, -0.72)));
+
+  const question = add(group, label('You: What is OLAP?', { size: 0.14, bg: '#5b4fc4' }), v(-0.75, -0.55));
+  const answer = add(group, label('SmartBot: OLAP = analysing data in many dimensions', { size: 0.14, bg: '#2c2f45' }), v(0.25, -1.08));
+  const chipAt = v(1.2, -1.45);
+  const chip = add(group, label('page 4', { size: 0.13, bg: accent, color: '#ffffff', bold: true }), chipAt);
+
+  const bar = (textPage.userData.bars as THREE.Mesh[])[3];
+  const highlightAt = textAt.clone().add(bar.position).add(v(0, 0, 0.03));
+  const highlight = add(group, box(0.66, 0.09, 0.01, '#c9971f', 0.75), highlightAt);
+  const lens = add(group, new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 10, 48), glow('#c9971f', 1, 0.9)), highlightAt);
+  const follow = add(group, beam('#c9971f', 0.012)) as THREE.Mesh;
+
+  return {
+    group,
+    update(u, t) {
+      const show = seg(u, 0, 0.4);
+      fade(textPage, show);
+      fade(pageNo, show);
+      const reject = seg(u, 0.5, 0.95);
+      tint(scanSheet, new THREE.Color('#cfcbd8').lerp(new THREE.Color(RED), reject * 0.6));
+      scan.position.copy(scanAt.clone().add(v(0, -0.15 * reject, -0.3 * reject)));
+      scan.rotation.z = -0.12 * reject;
+      fade(scan, show * lerp(1, 0.45, reject));
+      fade(textOk, seg(u, 0.55, 0.85));
+      fade(scanBad, seg(u, 0.7, 1.0));
+
+      fade(question, seg(u, 1.0, 1.3));
+      fade(answer, seg(u, 1.3, 1.65));
+      fade(chip, seg(u, 1.6, 1.85));
+      chip.position.copy(chipAt).add(v(0, 0.03 * Math.sin(t * 4) * (u > 1.6 && u < 2.2 ? 1 : 0)));
+
+      const go = seg(u, 2.0, 2.5);
+      setBeam(follow, chipAt, mix(chipAt, highlightAt, go));
+      fade(follow, go > 0 ? 0.9 : 0);
+      fade(highlight, seg(u, 2.4, 2.65));
+      fade(lens, seg(u, 2.45, 2.8));
+      lens.scale.setScalar(lerp(1.6, 1, seg(u, 2.45, 2.8)));
+      textPage.scale.setScalar(lerp(1, 1.12, seg(u, 2.3, 2.7)));
+    },
+  };
+}
+
+const builders: Record<SceneName, (accent: string) => SceneHandle> = {
+  overview: overviewScene,
+  upload: uploadScene,
+  chunk: chunkScene,
+  embeddings: embeddingsScene,
+  retrieve: retrieveScene,
+  generate: generateScene,
+  memory: memoryScene,
+  boundaries: boundariesScene,
+};
+
+export function buildScene(name: SceneName, accent: string): SceneHandle {
+  return builders[name](accent);
+}
+
+/** Free GPU memory of a scene that is no longer shown. */
+export function disposeScene(group: THREE.Object3D) {
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    mesh.geometry?.dispose();
+    const m = mesh.material as THREE.Material | THREE.Material[] | undefined;
+    if (!m) return;
+    (Array.isArray(m) ? m : [m]).forEach((mat) => {
+      const map = (mat as THREE.SpriteMaterial).map;
+      if (map && !map.userData.shared) map.dispose();
+      mat.dispose();
+    });
+  });
+}

@@ -1,0 +1,707 @@
+import * as THREE from 'three';
+import './style.css';
+import { setDotColor, startDots } from './dots';
+import { notes } from './notes';
+import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
+import {
+  chunkDiagramPicture, codePicture, examplePicture, honestPicture, librarianPicture,
+  meaningPicture, problemPicture, ragPicture, toolsPicture, voicePicture,
+} from './pictures';
+
+type Chapter = {
+  label: string;
+  title: string;
+  description: string;
+  eyebrow: string;
+  visual: string;
+  accent: string;
+  scene?: SceneName; // a 3D animation on the right…
+  picture?: string; // …or a simple HTML picture (from pictures.ts) instead
+  body: string;
+  pipeline: { name: string; detail: string; say: string }[];
+};
+
+// Slides for everyone: plain words, one picture each.
+const problemSlide: Chapter = {
+  label: 'Why SmartBot?',
+  eyebrow: 'For everyone / The problem',
+  title: 'Long PDFs.<br /><span>Short on time.</span>',
+  description: 'Finding one answer in a long document means searching, scrolling and reading. SmartBot lets you just ask.',
+  visual: 'Before vs after.',
+  accent: '#d64545',
+  picture: problemPicture,
+  body: '<div class="callout-line">You ask in normal words; it answers in seconds and tells you which page to check.</div>',
+  pipeline: [],
+};
+
+const librarianSlide: Chapter = {
+  label: 'The big idea',
+  eyebrow: 'For everyone / In one picture',
+  title: 'Think of a<br /><span>very fast librarian.</span>',
+  description: 'SmartBot works like a librarian who reads your book, makes index cards, finds the right cards for your question, and explains them simply.',
+  visual: 'The librarian analogy.',
+  accent: '#1f9e85',
+  picture: librarianPicture,
+  body: '<div class="callout-line">The rest of this talk opens up each of these four steps.</div>',
+  pipeline: [],
+};
+
+const toolsSlide: Chapter = {
+  label: 'The team',
+  eyebrow: 'For everyone / Who does what',
+  title: 'Six tools,<br /><span>each with one job.</span>',
+  description: 'SmartBot is built from six free tools. Think of them as a small team where everyone has a single job.',
+  visual: 'Tools as team members.',
+  accent: '#c9971f',
+  picture: toolsPicture,
+  body: '',
+  pipeline: [],
+};
+
+const meaningSlide: Chapter = {
+  label: 'Meaning, not words',
+  eyebrow: 'For everyone / Why it is smart',
+  title: 'It searches by<br /><span>meaning, not spelling.</span>',
+  description: 'Normal search needs the exact word. SmartBot knows that “money made” and “revenue” mean the same thing. (Example document.)',
+  visual: 'Ctrl+F vs meaning search.',
+  accent: '#3b7dd8',
+  picture: meaningPicture,
+  body: '',
+  pipeline: [],
+};
+
+const exampleSlide: Chapter = {
+  label: 'Real example',
+  eyebrow: 'For everyone / Start to finish',
+  title: 'One question,<br /><span>start to finish.</span>',
+  description: 'A real question asked to SmartBot about our Business Intelligence chapter, from typing it to reading the answer.',
+  visual: 'A live walkthrough.',
+  accent: '#c4487f',
+  picture: examplePicture,
+  body: '',
+  pipeline: [],
+};
+
+const honestSlide: Chapter = {
+  label: 'Honest answers',
+  eyebrow: 'For everyone / Can I trust it?',
+  title: 'If it is not in the PDF,<br /><span>it says so.</span>',
+  description: 'SmartBot only answers from your documents and shows the page. When the answer is not there, it tells you instead of guessing.',
+  visual: 'Found vs not found.',
+  accent: '#6c5ce7',
+  picture: honestPicture,
+  body: '<div class="callout-line">Always check the cited page for important answers.</div>',
+  pipeline: [],
+};
+
+// Diagram slides: one big labelled figure each.
+const ragSlide: Chapter = {
+  label: 'RAG diagram',
+  eyebrow: 'Diagram / The whole flow',
+  title: 'RAG in action:<br /><span>search first, then answer.</span>',
+  description: 'Your question is turned into numbers, matched against the stored PDF chunks, and only the best passages are given to the AI to write the answer.',
+  visual: 'RAG flow diagram.',
+  accent: '#3b7dd8',
+  picture: ragPicture,
+  body: '<div class="callout-line">Retrieval = finding the passages. Generation = writing the answer from them.</div>',
+  pipeline: [],
+};
+
+const chunkDiagramSlide: Chapter = {
+  label: 'Chunks in ChromaDB',
+  eyebrow: 'Diagram / Inside the database',
+  title: 'What ChromaDB<br /><span>actually stores.</span>',
+  description: 'Every chunk becomes one row: its text, its 384 numbers, the PDF name and the page. That page number is how answers can cite their source.',
+  visual: 'Chunks to database rows.',
+  accent: '#1f9e85',
+  picture: chunkDiagramPicture,
+  body: '',
+  pipeline: [],
+};
+
+const codeSlide: Chapter = {
+  label: 'The code',
+  eyebrow: 'Diagram / The real code',
+  title: 'Store and search<br /><span>in about 15 lines.</span>',
+  description: 'This is the actual ChromaDB code in SmartBot: one call saves the chunks, one call finds the closest ones to a question.',
+  visual: 'ChromaDB code.',
+  accent: '#c4487f',
+  picture: codePicture,
+  body: '',
+  pipeline: [],
+};
+
+const voiceSlide: Chapter = {
+  label: 'Voice (STT & TTS)',
+  eyebrow: 'Feature / Talk and listen',
+  title: 'Ask by voice,<br /><span>hear the answer.</span>',
+  description: 'Speech-to-text turns your spoken question into text. Text-to-speech reads SmartBot’s answer out loud.',
+  visual: 'Voice flow.',
+  accent: '#c9971f',
+  picture: voicePicture,
+  body: `<div class="fact-list"><div><span>STT</span><p><strong>faster-whisper</strong><small>Listens to your recording and writes down the words.</small></p></div><div><span>TTS</span><p><strong>pyttsx3</strong><small>Turns the answer text into a spoken voice.</small></p></div></div>`,
+  pipeline: [],
+};
+
+const techChapters: Chapter[] = [
+  {
+    label: 'Meet SmartBot',
+    eyebrow: 'A look inside your PDF chatbot',
+    title: 'SmartBot.<br /><span>PDFs, answered.</span>',
+    description:
+      'RAG means retrieval-augmented generation: find relevant PDF passages first, then generate an answer from them.',
+    visual: 'The complete RAG pipeline.',
+    accent: '#6c5ce7',
+    scene: 'overview',
+    body: '',
+    pipeline: [
+      { name: 'PDF upload', detail: 'Flask · app.py', say: 'You upload a PDF so SmartBot can learn what is inside it.' },
+      { name: 'Text → chunks', detail: 'PyMuPDF · chroma_pdf.py', say: 'The text is cut into small, overlapping pieces called chunks.' },
+      { name: 'Vector index', detail: 'MiniLM · ChromaDB', say: 'Each chunk becomes a list of numbers (a vector) that captures its meaning.' },
+      { name: 'Question → answer', detail: 'reterivial.py → llm.py → Groq', say: 'Your question finds the closest chunks, and the AI answers from them.' },
+      { name: 'Chat history', detail: 'SQLite · chat_db.py', say: 'The conversation is saved, so follow-up questions make sense.' },
+    ],
+  },
+  {
+    label: 'Upload & extract',
+    eyebrow: '01 / Build the knowledge base',
+    title: 'Start with a PDF.<br /><span>Extract its readable text.</span>',
+    description:
+      'The browser posts a PDF to Flask. PyMuPDF reads selectable text page by page and keeps each page number for later citations.',
+    visual: 'Upload → text extraction.',
+    accent: '#1f9e85',
+    scene: 'upload',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Validate the upload</strong><small><code>POST /api/pdf/</code> accepts PDFs with a 25 MB request limit; the filename is sanitized.</small></p></div><div><span>02</span><p><strong>Read each page</strong><small>PyMuPDF extracts text; pages with no text are skipped.</small></p></div><div><span>03</span><p><strong>Keep source locations</strong><small>Each extracted page keeps its one-based page number for citations.</small></p></div></div>
+      <div class="callout-line">Scanned/image-only pages are not OCR’d. A PDF with no extractable text is rejected.</div>`,
+    pipeline: [
+      { name: 'Browser', detail: 'Select a PDF', say: 'You pick a PDF in the browser and it is sent to the server.' },
+      { name: 'Flask · app.py', detail: 'POST /api/pdf/ · request limit 25 MB', say: 'The Flask server checks that it really is a PDF and under 25 MB.' },
+      { name: 'Temporary file', detail: 'Removed after indexing', say: 'The PDF is kept as a temporary file only while it is being read.' },
+      { name: 'PyMuPDF · chroma_pdf.py', detail: 'Extract text + page number', say: 'PyMuPDF reads the text of every page and remembers each page number.' },
+    ],
+  },
+  {
+    label: 'Chunk & index',
+    eyebrow: '02 / Make text searchable by meaning',
+    title: 'Turn page text into<br /><span>a searchable vector index.</span>',
+    description:
+      'SmartBot splits each page into overlapping passages, embeds them with the same model used for questions, and stores them in persistent ChromaDB.',
+    visual: 'Chunk → embed → store.',
+    accent: '#d9733f',
+    scene: 'chunk',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Chunk each page</strong><small>About 800 characters per chunk, with 150 characters of overlap; cuts prefer sentence or word boundaries.</small></p></div><div><span>02</span><p><strong>Embed the chunks</strong><small><code>all-MiniLM-L6-v2</code> converts each text chunk into a vector of numbers representing meaning.</small></p></div><div><span>03</span><p><strong>Persist searchable records</strong><small>ChromaDB stores text, vectors, and filename/page metadata in persistent <code>pdf_documents</code>; IDs use the PDF SHA-256 hash and chunk index.</small></p></div></div>
+      <div class="callout-line">The ChromaDB HNSW index uses cosine distance. Re-uploading the same filename replaces its previous chunks.</div>`,
+    pipeline: [
+      { name: 'Page text', detail: 'Whitespace normalized', say: 'Each page’s text is cleaned: line breaks and extra spaces are removed.' },
+      { name: 'Chunker · chroma_pdf.py', detail: '~800 chars · 150-char overlap', say: 'The text is cut into ~800-character chunks. Neighbours share 150 characters, so no sentence is lost at a cut.' },
+      { name: 'all-MiniLM-L6-v2', detail: 'One embedding per chunk', say: 'The MiniLM model turns every chunk into 384 numbers that describe its meaning.' },
+      { name: 'ChromaDB', detail: 'HNSW · cosine · source/page', say: 'ChromaDB stores each chunk’s text, its 384 numbers and its page number.' },
+    ],
+  },
+  {
+    label: 'Embeddings explained',
+    eyebrow: '03 / How a computer compares meaning',
+    title: 'Meaning becomes<br /><span>a position in space.</span>',
+    description:
+      'An embedding is a list of numbers that describes what a piece of text means. Texts with similar meaning get similar numbers, so they sit close together.',
+    visual: 'Similar meaning = nearby points.',
+    accent: '#3b7dd8',
+    scene: 'embeddings',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Text → numbers</strong><small>MiniLM reads a chunk and outputs 384 numbers. We can only draw 3 dimensions, but the idea is the same.</small></p></div><div><span>02</span><p><strong>Close = similar</strong><small>“sales”, “revenue” and “profit” land near each other, far away from “cat” and “dog”.</small></p></div><div><span>03</span><p><strong>Distance = relevance</strong><small>Cosine distance compares the direction of two vectors: 0 means the same meaning, 1 means unrelated.</small></p></div></div>
+      <div class="callout-line">This is why SmartBot finds the right page even when your question uses different words from the PDF.</div>`,
+    pipeline: [
+      { name: 'Text → numbers', detail: '384 numbers per chunk', say: 'A sentence goes into MiniLM and comes out as 384 numbers: one point in space.' },
+      { name: 'Similar = close', detail: 'Same topic, same area', say: 'Words and sentences with similar meaning end up close together.' },
+      { name: 'Different = far', detail: 'Unrelated topics drift apart', say: 'Unrelated meanings, like “profit” and “puppy”, are far apart.' },
+      { name: 'Distance = relevance', detail: 'Cosine: 0 same · 1 unrelated', say: 'The angle between two vectors gives the cosine distance: small means similar.' },
+    ],
+  },
+  {
+    label: 'Question & retrieve',
+    eyebrow: '04 / Find the evidence',
+    title: 'A question becomes<br /><span>a meaning-based search.</span>',
+    description:
+      'For <code>/api/chat/</code>, SmartBot embeds the question, asks ChromaDB for the nearest chunks, and filters out weak matches.',
+    visual: 'Question → nearest chunks.',
+    accent: '#c4487f',
+    scene: 'retrieve',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Embed the question</strong><small>The same <code>all-MiniLM-L6-v2</code> model encodes the user's question.</small></p></div><div><span>02</span><p><strong>Search the vector collection</strong><small>ChromaDB returns up to 5 nearest chunks by default, with their cosine distances and source metadata.</small></p></div><div><span>03</span><p><strong>Filter weak matches</strong><small>Chunks with distance above <code>0.85</code> are dropped; lower cosine distance means a closer match.</small></p></div></div>
+      <div class="callout-line">For follow-ups, the latest previous user question is added to the new search text.</div>`,
+    pipeline: [
+      { name: 'Question', detail: 'POST /api/chat/ · JSON', say: 'You type a question in the chat.' },
+      { name: 'Query embedding', detail: 'MiniLM · chroma_pdf.py', say: 'The question is turned into 384 numbers by the same MiniLM model, so it lands in the same space as the chunks.' },
+      { name: 'ChromaDB search', detail: 'reterivial.py · top 5', say: 'ChromaDB finds the 5 chunks closest to the question.' },
+      { name: 'Relevance filter', detail: 'Keep distance ≤ 0.85', say: 'Chunks that are too far away (distance above 0.85) are dropped, so the AI only sees relevant text.' },
+    ],
+  },
+  {
+    label: 'Generate & cite',
+    eyebrow: '05 / Ground the answer',
+    title: 'Give Groq the evidence.<br /><span>Return an answer with sources.</span>',
+    description:
+      'Only retrieved passages, their filename/page metadata, the question, and recent chat history are sent to the answer model.',
+    visual: 'Evidence → Groq → answer.',
+    accent: '#c9971f',
+    scene: 'generate',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Build grounded context</strong><small>Each passage is labeled with its PDF filename and page; the system prompt treats this as reference data, not instructions.</small></p></div><div><span>02</span><p><strong>Generate with Groq</strong><small>Default model: <code>openai/gpt-oss-120b</code> (configurable); temperature <code>0.2</code>; last 6 messages are included.</small></p></div><div><span>03</span><p><strong>Return the answer + sources</strong><small>The prompt says not to invent facts and to say when the PDFs don't contain an answer. The API returns unique filename/page pairs.</small></p></div></div>
+      <div class="callout-line">The Groq API key is read from the server-side <code>GROQ_API_KEY</code> environment variable.</div>`,
+    pipeline: [
+      { name: 'Retrieved passages', detail: 'Text + filename/page', say: 'The question and the matching passages, with their page numbers, are collected.' },
+      { name: 'System prompt + history', detail: 'Grounded-answer rules · last 6 messages', say: 'Rules (use only the PDFs, cite pages) and the last 6 chat messages are added.' },
+      { name: 'Groq chat completion', detail: 'llm.py · default: openai/gpt-oss-120b', say: 'Everything is sent to the Groq AI model, which writes the answer.' },
+      { name: 'Answer + citations', detail: 'Unique source/page pairs returned', say: 'The answer comes back with the pages it used, so you can check it.' },
+    ],
+  },
+  {
+    label: 'Chat memory',
+    eyebrow: '06 / Keep the conversation',
+    title: 'Follow-ups keep<br /><span>their place in the conversation.</span>',
+    description:
+      'SQLite stores each conversation and its messages. The next request can reuse its chat ID to load history and retrieve context for follow-up questions.',
+    visual: 'Chat ID → history → follow-up.',
+    accent: '#6c5ce7',
+    scene: 'memory',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Start or resume a chat</strong><small>A new chat is created only after a successful answer; an existing <code>chat_id</code> loads its messages.</small></p></div><div><span>02</span><p><strong>Save the exchange</strong><small>SQLite at <code>database/chats.db</code> stores chat titles, user/assistant messages, and source/page pairs.</small></p></div><div><span>03</span><p><strong>Resolve follow-ups</strong><small>The latest previous user question is combined with the new question for retrieval; up to 6 recent messages go to Groq.</small></p></div></div>
+      <div class="callout-line">The original PDF is temporary; ChromaDB keeps extracted chunks/vectors, while SQLite keeps chat history.</div>`,
+    pipeline: [
+      { name: 'Browser', detail: 'Sends question + optional chat_id', say: 'A follow-up question is sent together with the chat’s ID.' },
+      { name: 'SQLite · chat_db.py', detail: 'Load messages and sources', say: 'SmartBot loads that chat’s earlier messages from chats.db.' },
+      { name: 'Follow-up retrieval', detail: 'Previous + current question', say: 'The previous question is added to the search, so “explain more” still finds the right pages.' },
+      { name: 'SQLite · chat_db.py', detail: 'Save exchange after success', say: 'Only after a successful answer are the new question and answer saved.' },
+    ],
+  },
+  {
+    label: 'Boundaries & demo',
+    eyebrow: '07 / What this build really does',
+    title: 'Useful answers start<br /><span>with honest boundaries.</span>',
+    description:
+      'The pipeline is only as good as the text it can read and the passages it can retrieve. Here is what to verify in a live demo.',
+    visual: 'Know the data path.',
+    accent: '#1f9e85',
+    scene: 'boundaries',
+    body: `
+      <div class="fact-list"><div><span>01</span><p><strong>Text PDFs only</strong><small>PyMuPDF reads selectable text; scanned pages need OCR, which is not included.</small></p></div><div><span>02</span><p><strong>Check the cited page</strong><small>Similarity is a retrieval signal—not proof. Verify the source passage before relying on an answer.</small></p></div><div><span>03</span><p><strong>Inspect the data stores</strong><small>ChromaDB holds chunk text/vectors/metadata; SQLite holds chats. The original upload is removed after indexing.</small></p></div></div>
+      <div class="callout-line"><code>POST /api/search/</code> returns matching text, source/page, and distance (3 results by default) without calling Groq.</div>
+      <div class="closing-signoff">Upload a PDF → ask a question → follow the cited page.</div>`,
+    pipeline: [
+      { name: 'Upload a text PDF', detail: '≤ 25 MB', say: 'Use PDFs with real, selectable text. Scanned photos have no text to read.' },
+      { name: 'Ask a document question', detail: 'POST /api/chat/', say: 'Ask a question about the document.' },
+      { name: 'Read the cited page', detail: 'Verify the answer', say: 'Open the cited page and check the answer yourself.' },
+    ],
+  },
+];
+
+// Slide order: the plain-language picture slides sit between the technical ones.
+const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries] = techChapters;
+const chapters: Chapter[] = [
+  intro, problemSlide, librarianSlide, ragSlide, toolsSlide,
+  upload, chunk, chunkDiagramSlide, embeddings, meaningSlide, retrieve, codeSlide, generate, memory,
+  voiceSlide, exampleSlide, honestSlide, boundaries,
+];
+
+const team = ['Kamran', 'Roshni', 'Emman Sayeed'];
+
+const app = document.querySelector<HTMLDivElement>('#app');
+
+if (!app) {
+  throw new Error('Presentation root element is missing.');
+}
+
+app.innerHTML = `
+  <canvas id="dots" aria-hidden="true"></canvas>
+  <canvas id="ai-scene" aria-label="Animated 3D explanation of the current step"></canvas>
+  <div class="scrim" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="SmartBot, back to the first slide"><span class="brand-mark">S</span><span>SmartBot</span></a>
+    <nav class="progress" aria-label="Chapters"></nav>
+    <button class="notes-button" type="button" title="Speaker notes (N)">Notes</button>
+    <button class="overview-button" type="button">All chapters</button>
+  </header>
+  <main class="stage">
+    <section class="slide-content" aria-live="polite"></section>
+    <div class="scene-target" aria-hidden="true"></div>
+    <aside class="dock" aria-label="What the animation shows">
+      <p class="phase-caption" aria-live="polite"></p>
+      <div class="dock-row">
+        <ol class="workflow-steps"></ol>
+        <button class="play-button" type="button">Pause</button>
+      </div>
+    </aside>
+    <footer class="slide-footer">
+      <button class="nav-button previous-button" type="button" aria-label="Previous slide">‹</button>
+      <span class="slide-number"></span>
+      <button class="nav-button next-button" type="button" aria-label="Next slide">›</button>
+    </footer>
+  </main>
+  <aside class="notes-panel" hidden aria-label="Speaker notes"><p class="notes-title">What to say · press N to hide</p><ul></ul></aside>
+  <div class="overview-overlay" hidden>
+    <div class="overview-dialog" role="dialog" aria-modal="true" aria-labelledby="overview-title">
+      <div class="overview-heading"><h2 id="overview-title">Jump to a chapter</h2><button class="overview-close" type="button" aria-label="Close">×</button></div>
+      <div class="overview-grid"></div>
+      <p class="overview-hint">Tip: use the arrow keys to move through the presentation.</p>
+    </div>
+  </div>
+`;
+
+const content = app.querySelector<HTMLElement>('.slide-content')!;
+const progress = app.querySelector<HTMLElement>('.progress')!;
+const overviewGrid = app.querySelector<HTMLDivElement>('.overview-grid')!;
+const sceneCanvas = app.querySelector<HTMLCanvasElement>('#ai-scene')!;
+const sceneTarget = app.querySelector<HTMLDivElement>('.scene-target')!;
+const workflowSteps = app.querySelector<HTMLOListElement>('.workflow-steps')!;
+const phaseCaption = app.querySelector<HTMLParagraphElement>('.phase-caption')!;
+const playButton = app.querySelector<HTMLButtonElement>('.play-button')!;
+const notesPanel = app.querySelector<HTMLElement>('.notes-panel')!;
+const notesList = notesPanel.querySelector('ul')!;
+const toggleNotes = () => {
+  notesPanel.hidden = !notesPanel.hidden;
+  app!.querySelector('.notes-button')!.classList.toggle('is-on', !notesPanel.hidden);
+};
+app.querySelector('.notes-button')!.addEventListener('click', toggleNotes);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let current = 0;
+
+const plainTitle = (chapter: Chapter) => chapter.title.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const pad = (n: number) => String(n).padStart(2, '0');
+const initials = (name: string) => name.split(' ').map((part) => part[0]).join('').slice(0, 2);
+
+progress.innerHTML = chapters
+  .map(
+    (chapter, index) => `
+      <button class="progress-item" type="button" data-index="${index}" aria-label="Chapter ${index + 1}: ${chapter.label}">
+        <span class="progress-bar"></span><span class="progress-label">${index + 1}. ${chapter.label}</span>
+      </button>`,
+  )
+  .join('');
+
+overviewGrid.innerHTML = chapters
+  .map(
+    (chapter, index) => `
+      <button class="overview-card" type="button" data-index="${index}" style="--card-accent:${chapter.accent}">
+        <span class="overview-card-number">${pad(index + 1)}</span>
+        <span class="overview-card-label">${chapter.label}</span>
+        <span class="overview-card-title">${plainTitle(chapter)}</span>
+      </button>`,
+  )
+  .join('');
+
+/* ---------------------------------------------------------------- 3D stage */
+
+// alpha: the canvas is see-through, so the cream page and the dots show behind the 3D shapes.
+const renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+camera.position.set(0, 0, 8.7);
+
+scene.add(new THREE.AmbientLight(0xfff4e0, 2.5));
+const keyLight = new THREE.PointLight(0x9f87ff, 42, 18);
+keyLight.position.set(3.2, 2.8, 4.4);
+scene.add(keyLight);
+const rimLight = new THREE.PointLight(0x69ebd1, 22, 18);
+rimLight.position.set(-4, -2, 2);
+scene.add(rimLight);
+
+// A coloured haze behind the scene that takes on each chapter's colour.
+function radialTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gradient.addColorStop(0.4, 'rgba(255,255,255,0.28)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvas);
+}
+const haze = new THREE.Sprite(
+  new THREE.SpriteMaterial({ map: radialTexture(), color: '#6c5ce7', transparent: true, opacity: 0.12, depthWrite: false }),
+);
+haze.scale.set(14, 14, 1);
+haze.position.z = -6;
+scene.add(haze);
+const hazeColor = new THREE.Color('#6c5ce7');
+
+
+const PHASE_SECONDS = 3.6; // how long each step animates
+const HOLD_SECONDS = 2.5; // pause on the finished picture before replaying
+const ENTER_SECONDS = 1.1; // the scene swings in when a slide opens
+let activeScene: SceneHandle | null = null;
+let sceneStart = 0;
+let heldAt: number | null = null; // paused at this step position, or null while playing
+let stopAt: number | null = null; // play until this step position, then pause
+let activePhase = -1;
+let lastU = 0;
+let baseScale = 1;
+let enterStart = 0;
+
+function showScene(index: number) {
+  if (activeScene) {
+    scene.remove(activeScene.group);
+    disposeScene(activeScene.group);
+  }
+  const sceneName = chapters[index].scene;
+  activeScene = sceneName ? buildScene(sceneName, chapters[index].accent) : null; // picture slides: stars only
+  if (activeScene) scene.add(activeScene.group);
+  sceneStart = clock.getElapsedTime();
+  enterStart = sceneStart;
+  heldAt = null;
+  stopAt = null;
+  activePhase = -1;
+  updatePlayButton();
+  fitScene();
+}
+
+/** Place the scene inside the empty area marked by .scene-target. */
+function fitScene() {
+  if (!activeScene) return;
+  const canvasBox = sceneCanvas.getBoundingClientRect();
+  const target = sceneTarget.getBoundingClientRect();
+  if (canvasBox.height === 0 || target.height === 0) return;
+  const viewHeight = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const unitsPerPx = viewHeight / canvasBox.height;
+  baseScale = Math.min((target.width * unitsPerPx) / 6.3, (target.height * unitsPerPx) / 4.6, 1.35);
+  activeScene.group.position.x = (target.left + target.width / 2 - (canvasBox.left + canvasBox.width / 2)) * unitsPerPx;
+  activeScene.group.position.y = (canvasBox.top + canvasBox.height / 2 - (target.top + target.height / 2)) * unitsPerPx;
+  haze.position.x = activeScene.group.position.x;
+  haze.position.y = activeScene.group.position.y;
+}
+
+function setPhase(phase: number) {
+  activePhase = phase;
+  const step = chapters[current].pipeline[phase];
+  phaseCaption.innerHTML = `<span class="phase-number">Step ${phase + 1} of ${chapters[current].pipeline.length}</span>${step.say}`;
+  workflowSteps.querySelectorAll('.workflow-step').forEach((item, index) => {
+    item.classList.toggle('is-active', index === phase);
+    item.classList.toggle('is-done', index < phase);
+  });
+}
+
+function updatePlayButton() {
+  playButton.textContent = heldAt === null ? 'Pause' : 'Play';
+  playButton.classList.toggle('is-paused', heldAt !== null);
+}
+
+const resizeObserver = new ResizeObserver(() => {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  fitScene();
+});
+resizeObserver.observe(document.body);
+
+let pointerX = 0;
+let pointerY = 0;
+window.addEventListener(
+  'pointermove',
+  (event) => {
+    pointerX = (event.clientX / window.innerWidth - 0.5) * 2;
+    pointerY = (event.clientY / window.innerHeight - 0.5) * 2;
+  },
+  { passive: true },
+);
+
+const clock = new THREE.Clock();
+let animationFrame = 0;
+const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+function animate() {
+  animationFrame = window.requestAnimationFrame(animate);
+  const time = clock.getElapsedTime();
+  const motion = reducedMotion ? 0 : 1;
+
+
+  (haze.material as THREE.SpriteMaterial).color.lerp(hazeColor, 0.04);
+  keyLight.color.lerp(hazeColor, 0.04);
+  rimLight.color.lerp(hazeColor, 0.04);
+
+  if (activeScene) {
+    const steps = chapters[current].pipeline.length;
+    let u = heldAt ?? Math.min(((time - sceneStart) % (steps * PHASE_SECONDS + HOLD_SECONDS)) / PHASE_SECONDS, steps);
+    if (heldAt === null && stopAt !== null && u >= stopAt) {
+      heldAt = u = stopAt;
+      stopAt = null;
+      updatePlayButton();
+    }
+    lastU = u;
+    activeScene.update(u, time);
+
+    const enter = reducedMotion ? 1 : ease((time - enterStart) / ENTER_SECONDS);
+    activeScene.group.scale.setScalar(baseScale * (0.82 + 0.18 * enter));
+    activeScene.group.rotation.y = (1 - enter) * -0.7 + pointerX * 0.06 * motion;
+    activeScene.group.rotation.x = pointerY * 0.04 * motion;
+
+    const phase = Math.min(Math.floor(u), steps - 1);
+    if (phase !== activePhase) setPhase(phase);
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+/* ---------------------------------------------------------------- slides */
+
+function slideMarkup(chapter: Chapter, index: number) {
+  const [number, ...rest] = chapter.eyebrow.split(' / ');
+  const kicker = rest.length ? rest.join(' / ') : chapter.eyebrow;
+  const lines = chapter.title.split('<br />').map((line, i) => `<span class="title-line" style="--line:${i}"><span>${line.replace(/<\/?span>/g, '')}</span></span>`);
+  const teamMarkup =
+    index === 0
+      ? `<div class="team"><p class="team-heading">Presented by</p><ul class="team-list">${team
+          .map((name) => `<li><span class="avatar">${initials(name)}</span>${name}</li>`)
+          .join('')}</ul></div>`
+      : '';
+  return `
+    <div class="slide-copy ${index === 0 ? 'is-cover' : ''}">
+      <p class="kicker"><span class="kicker-number">${index === 0 ? 'Intro' : number}</span>${kicker}</p>
+      <h1>${lines.join('')}</h1>
+      <p class="slide-description">${chapter.description}</p>
+      <div class="chapter-content">${chapter.body}</div>
+      ${teamMarkup}
+    </div>`;
+}
+
+function renderSlide(index: number) {
+  current = (index + chapters.length) % chapters.length;
+  const chapter = chapters[current];
+  document.documentElement.style.setProperty('--accent', chapter.accent);
+  hazeColor.set(chapter.accent);
+  setDotColor(chapter.accent);
+
+  content.innerHTML = slideMarkup(chapter, current);
+  notesList.replaceChildren(...(notes[chapter.label] ?? []).map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+  // Picture slides draw their HTML picture where the 3D scene would be, and hide the step dock.
+  sceneTarget.innerHTML = chapter.picture ?? '';
+  sceneTarget.toggleAttribute('aria-hidden', !chapter.picture);
+  app!.querySelector('.stage')!.classList.toggle('has-picture', Boolean(chapter.picture));
+  workflowSteps.innerHTML = chapter.pipeline
+    .map(
+      (step, i) => `
+        <li><button class="workflow-step" type="button" data-step="${i}" title="${step.name}: ${step.detail}">
+          <span class="workflow-step-number">${i + 1}</span>
+          <span class="workflow-step-copy"><strong>${step.name}</strong><small>${step.detail}</small></span>
+        </button></li>`,
+    )
+    .join('');
+  showScene(current);
+
+  progress.querySelectorAll<HTMLButtonElement>('.progress-item').forEach((item, i) => {
+    item.classList.toggle('is-active', i === current);
+    item.classList.toggle('is-done', i < current);
+    if (i === current) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  overviewGrid.querySelectorAll<HTMLButtonElement>('.overview-card').forEach((item, i) => item.classList.toggle('is-current', i === current));
+  app!.querySelector<HTMLSpanElement>('.slide-number')!.innerHTML = `<b>${pad(current + 1)}</b> / ${pad(chapters.length)}`;
+  app!.querySelector<HTMLButtonElement>('.previous-button')!.disabled = current === 0;
+  app!.querySelector<HTMLButtonElement>('.next-button')!.setAttribute('aria-label', current === chapters.length - 1 ? 'Back to the first slide' : 'Next slide');
+}
+
+const goTo = (index: number) => renderSlide(index);
+
+app.querySelector('.next-button')!.addEventListener('click', () => goTo(current + 1));
+app.querySelector('.previous-button')!.addEventListener('click', () => goTo(current - 1));
+app.querySelector('.brand')!.addEventListener('click', (event) => {
+  event.preventDefault();
+  goTo(0);
+});
+progress.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-index]');
+  if (target) goTo(Number(target.dataset.index));
+});
+
+workflowSteps.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
+  if (!target) return;
+  const step = Number(target.dataset.step);
+  heldAt = null;
+  stopAt = step + 0.999; // replay this step, then stay on it
+  sceneStart = clock.getElapsedTime() - step * PHASE_SECONDS;
+  updatePlayButton();
+});
+
+playButton.addEventListener('click', () => {
+  const steps = chapters[current].pipeline.length;
+  if (heldAt === null) {
+    heldAt = lastU;
+  } else {
+    sceneStart = clock.getElapsedTime() - (heldAt >= steps ? 0 : heldAt) * PHASE_SECONDS;
+    heldAt = null;
+  }
+  stopAt = null;
+  updatePlayButton();
+});
+
+const overlay = app.querySelector<HTMLDivElement>('.overview-overlay')!;
+const openOverview = () => {
+  overlay.hidden = false;
+  app!.querySelector<HTMLButtonElement>('.overview-close')!.focus();
+};
+const closeOverview = () => {
+  overlay.hidden = true;
+  app!.querySelector<HTMLButtonElement>('.overview-button')!.focus();
+};
+app.querySelector('.overview-button')!.addEventListener('click', openOverview);
+app.querySelector('.overview-close')!.addEventListener('click', closeOverview);
+overviewGrid.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-index]');
+  if (!target) return;
+  closeOverview();
+  goTo(Number(target.dataset.index));
+});
+overlay.addEventListener('click', (event) => {
+  if (event.target === overlay) closeOverview();
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !overlay.hidden) {
+    closeOverview();
+    return;
+  }
+  if (!overlay.hidden) return;
+  if (event.key === 'n' || event.key === 'N') toggleNotes();
+  if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+    event.preventDefault();
+    goTo(current + 1);
+  }
+  if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    event.preventDefault();
+    goTo(current - 1);
+  }
+  if (event.key === ' ' && (event.target as HTMLElement).tagName !== 'BUTTON') {
+    event.preventDefault();
+    playButton.click(); // space bar pauses or plays the animation
+  }
+});
+
+let touchStartX = 0;
+app.addEventListener('touchstart', (event) => (touchStartX = event.changedTouches[0].clientX), { passive: true });
+app.addEventListener(
+  'touchend',
+  (event) => {
+    const distance = event.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(distance) > 70) goTo(current + (distance < 0 ? 1 : -1));
+  },
+  { passive: true },
+);
+
+window.addEventListener('pagehide', () => {
+  window.cancelAnimationFrame(animationFrame);
+  resizeObserver.disconnect();
+  renderer.dispose();
+});
+
+startDots(app.querySelector<HTMLCanvasElement>('#dots')!);
+renderSlide(0);
+// Labels are drawn with the web fonts, so rebuild the first scene once they have loaded.
+document.fonts.ready.then(() => showScene(current));

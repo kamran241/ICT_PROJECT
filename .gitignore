@@ -2,3 +2,5 @@
 database/*.db
 __pycache__/
 venv/
+presentation/node_modules/
+presentation/dist/

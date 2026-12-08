@@ -10,6 +10,7 @@ from kamran.chroma_pdf import process_pdf
 from kamran.llm import LLMConfigurationError, LLMRequestError, generate_answer
 from kamran.reterivial import retrieve_top_k
 from roshani_saeed.stt import speech_to_text
+from eman_saeed.tts import text_to_speech
 
 load_dotenv(Path(__file__).resolve().with_name(".env"))
 
@@ -76,6 +77,24 @@ def stt():
         except ValueError as error:  # Nothing was said in the recording.
             return jsonify(error=str(error)), 400
     return jsonify(text=text), 200
+
+
+# Text-to-speech: the browser sends an answer, we send back a spoken version (.wav).
+@app.route("/api/tts/", methods=["POST"])
+def tts():
+    payload = request.get_json(silent=True) or {}
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify(error="No text was sent."), 400
+
+    with TemporaryDirectory() as temp_dir:  # The sound file is deleted after we send it.
+        audio_path = Path(temp_dir) / "answer.wav"
+        try:
+            text_to_speech(text, audio_path)
+        except ValueError as error:  # Only symbols, nothing to say.
+            return jsonify(error=str(error)), 400
+        sound = audio_path.read_bytes()
+    return app.response_class(sound, mimetype="audio/wav")
 
 
 @app.route("/api/search/", methods=["POST"])

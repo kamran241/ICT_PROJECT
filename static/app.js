@@ -42,40 +42,49 @@ function addMessage(type, text, sources = []) {
     return bubble;
 }
 
-// Text-to-speech: a button that reads the answer with the browser's built-in voice
+// ---------- Listen to an answer (text-to-speech, eman_saeed/tts.py) ----------
+let nowPlaying = null; // the answer being read out right now: { audio, button }
+
+// Stop the answer that is being read out (if any)
+function stopPlaying() {
+    if (nowPlaying) {
+        nowPlaying.audio.pause();
+        nowPlaying.button.textContent = "🔊 Listen";
+        nowPlaying = null;
+    }
+}
+
+// A "Listen" button: asks the server to turn the answer into speech, then plays it
 function listenButton(text) {
     const button = document.createElement("button");
     button.className = "listen";
     button.textContent = "🔊 Listen";
 
-    button.onclick = () => {
-        // Already talking? Then this click means "stop".
-        if (speechSynthesis.speaking) {
-            speechSynthesis.cancel();
+    button.onclick = async () => {
+        const wasPlayingThis = nowPlaying && nowPlaying.button === button;
+        stopPlaying(); // only one answer talks at a time
+        if (wasPlayingThis) return; // this click meant "stop"
+
+        button.textContent = "⏳ Loading...";
+        const response = await fetch("/api/tts/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text }),
+        });
+        if (!response.ok) {
             button.textContent = "🔊 Listen";
+            alert("Sorry, the answer could not be read out.");
             return;
         }
-        // Say the answer piece by piece: the voice pauses between pieces
-        // instead of reading the punctuation out loud.
-        const pieces = speakablePieces(text);
-        pieces.forEach((piece, i) => {
-            const speech = new SpeechSynthesisUtterance(piece);
-            if (i === pieces.length - 1) speech.onend = () => (button.textContent = "🔊 Listen");
-            speechSynthesis.speak(speech); // the browser queues them in order
-        });
+
+        // The server sends back a .wav file: play it
+        const audio = new Audio(URL.createObjectURL(await response.blob()));
+        audio.onended = stopPlaying; // finished talking: show "Listen" again
+        nowPlaying = { audio: audio, button: button };
         button.textContent = "⏹ Stop";
+        audio.play();
     };
     return button;
-}
-
-// Turn an answer into clean pieces of speech, with no symbols to read out.
-// "Hello! BI = data -> insights (page 1)."  becomes  ["Hello", "BI data insights page 1"]
-function speakablePieces(text) {
-    return text
-        .split(/[.,?!;:\n]+(?!\d)/) // cut at punctuation (but keep numbers like 0.85 whole)
-        .map((piece) => piece.replace(/[^\p{L}\p{N}\s.%]/gu, " ")) // remove every other symbol
-        .map((piece) => piece.replace(/\s+/g, " ").trim()) // tidy the spaces
-        .filter((piece) => piece !== ""); // skip empty pieces
 }
 
 function showWelcome() {

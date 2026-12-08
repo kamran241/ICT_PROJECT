@@ -4,3 +4,5 @@ chromadb
 sentence-transformers
 pymupdf
 groq
+faster-whisper
+av<17  # faster-whisper 1.2.1 breaks with PyAV 17+ (metadata_errors error)

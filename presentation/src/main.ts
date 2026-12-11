@@ -4,8 +4,8 @@ import { setDotColor, startDots } from './dots';
 import { notes } from './notes';
 import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
 import {
-  chunkDiagramPicture, codePicture, examplePicture, honestPicture, librarianPicture,
-  meaningPicture, problemPicture, ragPicture, sttPicture, toolsPicture, ttsPicture, voicePicture, welcomePicture,
+  chunkDiagramPicture, codePicture, examplePicture, honestPicture, meaningPicture,
+  piecesPicture, problemPicture, ragPicture, thanksPicture, todayPicture, toolsPicture, voicePicture, welcomePicture,
 } from './pictures';
 
 type Chapter = {
@@ -22,6 +22,10 @@ type Chapter = {
 };
 
 // Slides for everyone: plain words, one picture each.
+// A small "what we use" list, shared by the STT and TTS slides.
+const uses = (items: [string, string, string][]) =>
+  `<div class="fact-list">${items.map(([tag, name, job]) => `<div><span>${tag}</span><p><strong>${name}</strong><small>${job}</small></p></div>`).join('')}</div>`;
+
 const welcomeSlide: Chapter = {
   label: 'Welcome',
   eyebrow: 'Welcome / Our team',
@@ -31,6 +35,61 @@ const welcomeSlide: Chapter = {
   accent: '#6a5acd',
   picture: welcomePicture,
   body: '<div class="callout-line">Today: what SmartBot does, how it works inside, and a live demo.</div>',
+  pipeline: [],
+};
+
+const ragIdeaSlide: Chapter = {
+  label: 'What is RAG?',
+  eyebrow: 'RAG / The idea',
+  title: 'RAG means:<br /><span>find first, then answer.</span>',
+  description: 'A normal AI answers from memory, so it can guess. RAG is like an open-book exam: it first finds the right pages in YOUR PDF, then answers from them.',
+  visual: 'Closed book vs open book.',
+  accent: '#1f6feb',
+  scene: 'ragIdea',
+  body: uses([
+    ['R', 'Retrieval', 'Find the right pieces of the PDF.'],
+    ['A', 'Augmented', 'Add those pieces to your question.'],
+    ['G', 'Generation', 'The AI writes the answer from them.'],
+  ]),
+  pipeline: [
+    { name: 'Without RAG', detail: 'closed book', say: 'A normal AI answers from memory. It has never read your PDF, so it guesses.' },
+    { name: 'With RAG', detail: 'open book', say: 'RAG first reads the right part of YOUR PDF, then answers and shows the page.' },
+  ],
+};
+
+const piecesSlide: Chapter = {
+  label: 'Steps 1–2: Pieces',
+  eyebrow: 'RAG / Steps 1 and 2: prepare the PDF',
+  title: 'Cut the PDF into<br /><span>small pieces.</span>',
+  description: 'When you upload a PDF, SmartBot reads every page and cuts the text into small pieces, like index cards. Each piece remembers its page number.',
+  visual: 'PDF pieces.',
+  accent: '#7a5af8',
+  picture: piecesPicture,
+  body: '<div class="callout-line">Each piece is saved in ChromaDB (our database) with numbers that describe its meaning.</div>',
+  pipeline: [],
+};
+
+const thanksSlide: Chapter = {
+  label: 'Thank you',
+  eyebrow: 'The end / Questions',
+  title: 'Thank you!<br /><span>Any questions?</span>',
+  description: 'SmartBot uses RAG: it finds the right pieces of your PDF, answers only from them, and shows you the page.',
+  visual: 'RAG in one line.',
+  accent: '#1f9e85',
+  picture: thanksPicture,
+  body: '<div class="callout-line">Now a quick live demo: upload a PDF, ask a question, click Listen.</div>',
+  pipeline: [],
+};
+
+const todaySlide: Chapter = {
+  label: 'The problem today',
+  eyebrow: 'The problem / Today',
+  title: 'We have more information<br /><span>than ever. Can we find it?</span>',
+  description: 'Today almost everything we need to know is written down somewhere: in notes, reports, rules and research papers. The hard part is no longer getting information, it is finding the one answer you need inside it.',
+  visual: 'Four everyday problems.',
+  accent: '#d64545',
+  picture: todayPicture,
+  body: '<div class="callout-line">Our question: how can anyone get a correct answer from a long document in seconds?</div>',
   pipeline: [],
 };
 
@@ -47,15 +106,20 @@ const problemSlide: Chapter = {
 };
 
 const librarianSlide: Chapter = {
-  label: 'The big idea',
-  eyebrow: 'For everyone / In one picture',
-  title: 'Think of a<br /><span>very fast librarian.</span>',
-  description: 'SmartBot works like a librarian who reads your book, makes index cards, finds the right cards for your question, and explains them simply.',
-  visual: 'The librarian analogy.',
+  label: 'RAG in 4 steps',
+  eyebrow: 'RAG / The 4 steps',
+  title: 'How RAG works<br /><span>in 4 steps.</span>',
+  description: 'Cut the PDF into pieces, save them, find the right pieces for your question, and let the AI answer from them.',
+  visual: 'RAG step by step.',
   accent: '#1f9e85',
-  picture: librarianPicture,
-  body: '<div class="callout-line">The rest of this talk opens up each of these four steps.</div>',
-  pipeline: [],
+  scene: 'rag',
+  body: '<div class="callout-line">Click a step at the bottom to replay it. Space pauses the animation.</div>',
+  pipeline: [
+    { name: 'Cut', detail: 'PDF → pieces', say: '1. Your PDF is cut into small pieces. Each piece remembers its page.' },
+    { name: 'Save', detail: 'ChromaDB', say: '2. The pieces are saved in our database, ChromaDB.' },
+    { name: 'Find', detail: 'by meaning', say: '3. You ask a question. SmartBot finds the pieces that match its meaning.' },
+    { name: 'Answer', detail: 'Groq AI', say: '4. The AI reads only those pieces and writes the answer, with the page.' },
+  ],
 };
 
 const toolsSlide: Chapter = {
@@ -71,20 +135,20 @@ const toolsSlide: Chapter = {
 };
 
 const meaningSlide: Chapter = {
-  label: 'Meaning, not words',
-  eyebrow: 'For everyone / Why it is smart',
+  label: 'Step 3: Find',
+  eyebrow: 'RAG / Step 3: find the right pieces',
   title: 'It searches by<br /><span>meaning, not spelling.</span>',
   description: 'Normal search needs the exact word. SmartBot knows that “money made” and “revenue” mean the same thing. (Example document.)',
   visual: 'Ctrl+F vs meaning search.',
   accent: '#3b7dd8',
   picture: meaningPicture,
-  body: '',
+  body: '<div class="callout-line">It keeps only the 5 closest pieces and throws the weak ones away.</div>',
   pipeline: [],
 };
 
 const exampleSlide: Chapter = {
   label: 'Real example',
-  eyebrow: 'For everyone / Start to finish',
+  eyebrow: 'RAG / All 4 steps together',
   title: 'One question,<br /><span>start to finish.</span>',
   description: 'A real question asked to SmartBot about our Business Intelligence chapter, from typing it to reading the answer.',
   visual: 'A live walkthrough.',
@@ -95,10 +159,10 @@ const exampleSlide: Chapter = {
 };
 
 const honestSlide: Chapter = {
-  label: 'Honest answers',
-  eyebrow: 'For everyone / Can I trust it?',
-  title: 'If it is not in the PDF,<br /><span>it says so.</span>',
-  description: 'SmartBot only answers from your documents and shows the page. When the answer is not there, it tells you instead of guessing.',
+  label: 'Step 4: Answer',
+  eyebrow: 'RAG / Step 4: write the answer',
+  title: 'The AI answers<br /><span>only from those pieces.</span>',
+  description: 'We give the AI (Groq) the question plus the pieces we found. It writes a short answer and shows the pages. If the answer is not in the PDF, it says so instead of guessing.',
   visual: 'Found vs not found.',
   accent: '#6c5ce7',
   picture: honestPicture,
@@ -155,42 +219,48 @@ const voiceSlide: Chapter = {
   pipeline: [],
 };
 
-// A small "what we use" list, shared by the STT and TTS slides.
-const uses = (items: [string, string, string][]) =>
-  `<div class="fact-list">${items.map(([tag, name, job]) => `<div><span>${tag}</span><p><strong>${name}</strong><small>${job}</small></p></div>`).join('')}</div>`;
-
 const sttSlide: Chapter = {
   label: 'Speech-to-text',
   eyebrow: 'Roshani / Speech-to-text (STT)',
   title: 'Speak your question,<br /><span>it types it for you.</span>',
-  description: 'Click 🎤, ask out loud, click again. A few seconds later your words are in the question box.',
+  description: 'Click the mic button, ask out loud, click again. A few seconds later your words are in the question box.',
   visual: 'How STT works.',
   accent: '#2f7fc1',
-  picture: sttPicture,
+  scene: 'stt',
   body: uses([
-    ['UI', 'Browser microphone (MediaRecorder)', 'Records your voice. The 🎤 button turns red while it listens.'],
+    ['UI', 'Browser microphone (MediaRecorder)', 'Records your voice. The mic button turns red while it listens.'],
     ['API', 'Flask route /api/stt/', 'Receives the recording, saves it for a moment, then deletes it.'],
     ['AI', 'faster-whisper (base model)', 'Free, runs on our own computer, no internet needed.'],
     ['CODE', 'roshani_saeed/stt.py', 'Two small functions: load_model() and speech_to_text().'],
   ]),
-  pipeline: [],
+  pipeline: [
+    { name: 'Record', detail: 'mic button', say: 'You click the mic and speak. It turns red while it records.' },
+    { name: 'Send', detail: '/api/stt/', say: 'The recording is sent to our Flask server.' },
+    { name: 'Listen', detail: 'faster-whisper', say: 'faster-whisper listens and writes down the words.' },
+    { name: 'Type', detail: 'question box', say: 'The words appear in the question box. Press Send.' },
+  ],
 };
 
 const ttsSlide: Chapter = {
   label: 'Text-to-speech',
   eyebrow: 'Eman / Text-to-speech (TTS)',
   title: 'Click Listen,<br /><span>hear the answer.</span>',
-  description: 'Every answer has a 🔊 Listen button. SmartBot reads the answer out loud, without saying the symbols.',
+  description: 'Every answer has a Listen button. SmartBot reads the answer out loud, without saying the symbols.',
   visual: 'How TTS works.',
   accent: '#b3602f',
-  picture: ttsPicture,
+  scene: 'tts',
   body: uses([
-    ['UI', '🔊 Listen button', 'Added under every answer. Only one answer talks at a time.'],
+    ['UI', 'Listen button', 'Added under every answer. Only one answer talks at a time.'],
     ['API', 'Flask route /api/tts/', 'Gets the text, sends back a .wav sound file.'],
     ['AI', 'pyttsx3', 'Uses the voices already on the computer. Offline, speed 175 words a minute.'],
     ['CODE', 'eman_saeed/tts.py', 'Two small functions: clean_text() and text_to_speech().'],
   ]),
-  pipeline: [],
+  pipeline: [
+    { name: 'Click', detail: 'Listen', say: 'You click Listen under an answer.' },
+    { name: 'Clean', detail: 'clean_text()', say: 'Symbols like ** = -> are removed, so the voice does not read them.' },
+    { name: 'Speak', detail: 'pyttsx3', say: 'pyttsx3 turns the words into a voice.' },
+    { name: 'Play', detail: 'browser', say: 'The browser plays it. You hear the answer.' },
+  ],
 };
 
 const techChapters: Chapter[] = [
@@ -349,10 +419,18 @@ const techChapters: Chapter[] = [
 
 // Slide order: the plain-language picture slides sit between the technical ones.
 const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries] = techChapters;
+// The talk: a simple RAG story, then the two voice slides, then thank you.
 const chapters: Chapter[] = [
-  welcomeSlide, intro, problemSlide, librarianSlide, ragSlide, toolsSlide,
-  upload, chunk, chunkDiagramSlide, embeddings, meaningSlide, retrieve, codeSlide, generate, memory,
-  voiceSlide, sttSlide, ttsSlide, exampleSlide, honestSlide, boundaries,
+  welcomeSlide, todaySlide, problemSlide, ragIdeaSlide, librarianSlide,
+  piecesSlide, meaningSlide, honestSlide, exampleSlide,
+  sttSlide, ttsSlide, thanksSlide,
+];
+
+// Technical slides we took out to keep the talk simple.
+// To show one again, move it into the list above.
+export const extraSlides: Chapter[] = [
+  intro, ragSlide, toolsSlide, upload, chunk, chunkDiagramSlide, embeddings,
+  retrieve, codeSlide, generate, memory, voiceSlide, boundaries,
 ];
 
 const team = ['Kamran', 'Roshni', 'Emman Sayeed'];

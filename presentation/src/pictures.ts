@@ -6,45 +6,54 @@
 export const problemPicture = `
 <div class="pic pic-compare">
   <div class="card bad pop" style="--d:0">
-    <p class="card-title">😩 Without SmartBot</p>
+    <p class="card-title">Without SmartBot</p>
     <div class="paper-stack"><span></span><span></span><span></span><b>120 pages</b></div>
     <ol class="mini-steps">
       <li>Open the PDF</li>
       <li>Guess the right word to search</li>
       <li>Scroll, read, scroll again…</li>
     </ol>
-    <p class="clock">⏱ about 20 minutes</p>
+    <p class="clock">about 20 minutes</p>
   </div>
   <div class="vs pop" style="--d:1">vs</div>
   <div class="card good pop" style="--d:2">
-    <p class="card-title">😊 With SmartBot</p>
+    <p class="card-title">With SmartBot</p>
     <div class="bubble q">What is business intelligence?</div>
     <div class="bubble a">Turning a company's data into insights for better decisions. <i>page 1</i></div>
-    <p class="clock">⚡ about 5 seconds</p>
+    <p class="clock">about 5 seconds</p>
   </div>
+</div>`;
+
+/** The big problem today: lots of documents, little time, and AI that guesses. */
+export const todayPicture = `
+<div class="pic pic-team pic-team-2">
+  <div class="role pop" style="--d:0"><b>Too much to read</b><small>Notes, reports, rules, research: almost everything is a long PDF</small></div>
+  <div class="role pop" style="--d:1"><b>Too little time</b><small>Nobody can read 100 pages to find one answer</small></div>
+  <div class="role pop" style="--d:2"><b>Search is too strict</b><small>Ctrl + F only finds the exact word you typed</small></div>
+  <div class="role pop" style="--d:3"><b>AI can make things up</b><small>Chatbots answer from memory, not from YOUR document</small></div>
 </div>`;
 
 /** The whole system as a librarian who prepares, searches and explains. */
 export const librarianPicture = `
 <div class="pic pic-steps">
-  <div class="step" style="--i:0"><span class="emoji">📚</span><b>Reads your book</b><small>You upload a PDF</small></div>
+  <div class="step" style="--i:0"><b>Reads your book</b><small>You upload a PDF</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:1"><span class="emoji">✂️</span><b>Makes index cards</b><small>Text is cut into small pieces</small></div>
+  <div class="step" style="--i:1"><b>Makes index cards</b><small>Text is cut into small pieces</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:2"><span class="emoji">🔎</span><b>Finds the right cards</b><small>Pieces closest to your question</small></div>
+  <div class="step" style="--i:2"><b>Finds the right cards</b><small>Pieces closest to your question</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:3"><span class="emoji">💬</span><b>Explains simply</b><small>AI answers from those cards only</small></div>
+  <div class="step" style="--i:3"><b>Explains simply</b><small>AI answers from those cards only</small></div>
 </div>`;
 
 /** Each tool as a person with one job. */
 export const toolsPicture = `
 <div class="pic pic-team">
-  <div class="role pop" style="--d:0"><span class="emoji">🧑‍🍳</span><b>Flask</b><small>The waiter: takes your question and brings back the answer</small></div>
-  <div class="role pop" style="--d:1"><span class="emoji">👓</span><b>PyMuPDF</b><small>The reader: reads the text on every page</small></div>
-  <div class="role pop" style="--d:2"><span class="emoji">🧭</span><b>MiniLM</b><small>The translator: turns meaning into numbers</small></div>
-  <div class="role pop" style="--d:3"><span class="emoji">🗄️</span><b>ChromaDB</b><small>The filing cabinet: stores every piece and finds the closest</small></div>
-  <div class="role pop" style="--d:4"><span class="emoji">🧠</span><b>Groq AI</b><small>The writer: writes the answer from the found pieces</small></div>
-  <div class="role pop" style="--d:5"><span class="emoji">📒</span><b>SQLite</b><small>The notebook: remembers your chats</small></div>
+  <div class="role pop" style="--d:0"><b>Flask</b><small>The waiter: takes your question and brings back the answer</small></div>
+  <div class="role pop" style="--d:1"><b>PyMuPDF</b><small>The reader: reads the text on every page</small></div>
+  <div class="role pop" style="--d:2"><b>MiniLM</b><small>The translator: turns meaning into numbers</small></div>
+  <div class="role pop" style="--d:3"><b>ChromaDB</b><small>The filing cabinet: stores every piece and finds the closest</small></div>
+  <div class="role pop" style="--d:4"><b>Groq AI</b><small>The writer: writes the answer from the found pieces</small></div>
+  <div class="role pop" style="--d:5"><b>SQLite</b><small>The notebook: remembers your chats</small></div>
 </div>`;
 
 /** Ctrl+F needs the exact word; SmartBot understands the meaning. */
@@ -53,12 +62,12 @@ export const meaningPicture = `
   <div class="bubble q pop" style="--d:0">How much money did the company make?</div>
   <div class="two-cols">
     <div class="card bad pop" style="--d:1">
-      <p class="card-title">🔤 Ctrl + F (exact words)</p>
+      <p class="card-title">Ctrl + F (exact words)</p>
       <p class="big-result">0 results</p>
       <small>The PDF never uses the word “money”.</small>
     </div>
     <div class="card good pop" style="--d:2">
-      <p class="card-title">🧠 SmartBot (meaning)</p>
+      <p class="card-title">SmartBot (meaning)</p>
       <div class="match"><span>“<b>Revenue</b> rose to $2.4M…” · p. 14</span><i style="--w:92%"></i></div>
       <div class="match"><span>“<b>Profit</b> increased this year…” · p. 15</span><i style="--w:78%"></i></div>
       <div class="match weak"><span>“Our team grew to 40 people…” · p. 3</span><i style="--w:22%"></i></div>
@@ -71,12 +80,12 @@ export const meaningPicture = `
 export const examplePicture = `
 <div class="pic pic-example">
   <div class="bubble q pop" style="--d:0">What is business intelligence?</div>
-  <p class="status-line pop" style="--d:1">🔎 Looking through your PDFs…</p>
+  <p class="status-line pop" style="--d:1">Looking through your PDFs…</p>
   <div class="pages pop" style="--d:2">
     <span class="page hit">p. 1</span><span class="page">p. 2</span><span class="page hit">p. 3</span>
     <span class="page">p. 4</span><span class="page hit">p. 5</span><span class="page">p. 6</span><span class="page hit">p. 7</span>
   </div>
-  <p class="status-line pop" style="--d:3">✍️ Writing the answer from pages 1, 3, 5 and 7…</p>
+  <p class="status-line pop" style="--d:3">Writing the answer from pages 1, 3, 5 and 7…</p>
   <div class="bubble a pop" style="--d:4">
     Business intelligence is turning an organisation's data into useful insights for better decisions.
     <span class="chips"><span>Ch1_Intro_to_BI.pdf · p. 1</span><span>p. 3</span><span>p. 5</span><span>p. 7</span></span>
@@ -87,12 +96,12 @@ export const examplePicture = `
 export const honestPicture = `
 <div class="pic pic-honest">
   <div class="convo pop" style="--d:0">
-    <p class="card-title">✅ The answer is in the PDF</p>
+    <p class="card-title">The answer is in the PDF</p>
     <div class="bubble q">What is business intelligence?</div>
     <div class="bubble a">Turning data into insights for better decisions. <i>page 1</i></div>
   </div>
   <div class="convo pop" style="--d:1">
-    <p class="card-title">🚫 The answer is not in the PDF</p>
+    <p class="card-title">The answer is not in the PDF</p>
     <div class="bubble q">Will it rain tomorrow?</div>
     <div class="bubble a muted">I couldn't find that in your uploaded PDFs.</div>
   </div>
@@ -131,7 +140,7 @@ export const ragPicture = `
   <svg viewBox="0 0 760 470" role="img" aria-label="RAG flow: question, embedding, similarity search in ChromaDB, similar passages, prompt, Groq LLM, answer">
     ${arrowHead}
     <g class="svg-pop" style="--d:0">
-      <circle cx="60" cy="50" r="30" class="d-box" /><text x="60" y="59" class="d-emoji">🙋</text>
+      <circle cx="60" cy="50" r="30" class="d-box" /><text x="60" y="59" class="d-emoji"></text>
       <text x="60" y="100" class="d-label">You</text>
     </g>
     ${arrow('M100 50 H160', 0.5)}
@@ -176,7 +185,7 @@ export const chunkDiagramPicture = `
 <div class="diagram">
   <p class="diagram-title">From a PDF page to ChromaDB</p>
   <div class="pipeline-strip">
-    ${['📄 PDF', '✂️ Chunking', '🔢 Embed', '🗄️ ChromaDB', '🔎 Retrieve top 5', '🧠 LLM answer']
+    ${['PDF', 'Chunking', 'Embed', 'ChromaDB', 'Retrieve top 5', 'LLM answer']
       .map((s, i) => `<span class="svg-pop" style="--d:${i * 0.4}">${s}</span>`)
       .join('<b>→</b>')}
   </div>
@@ -256,7 +265,7 @@ export const voicePicture = `
     ${arrowHead}
     ${note(20, 30, 'SPEECH-TO-TEXT (STT)', 0, 'd-group-label left')}
     <g class="svg-pop" style="--d:0">
-      <circle cx="70" cy="95" r="34" class="d-box" /><text x="70" y="105" class="d-emoji">🎤</text>
+      <circle cx="70" cy="95" r="34" class="d-box" /><text x="70" y="105" class="d-emoji"></text>
       <text x="70" y="150" class="d-label">YOU SPEAK</text>
     </g>
     ${arrow('M110 95 H170', 0.5)}
@@ -273,7 +282,7 @@ export const voicePicture = `
     ${box(356, 204, 170, 58, 'PYTTSX3', 5, 'text → voice')}
     ${arrow('M356 233 H112', 5.5)}
     <g class="svg-pop" style="--d:6">
-      <circle cx="70" cy="233" r="34" class="d-box" /><text x="70" y="243" class="d-emoji">🔊</text>
+      <circle cx="70" cy="233" r="34" class="d-box" /><text x="70" y="243" class="d-emoji"></text>
       <text x="70" y="288" class="d-label">YOU HEAR IT</text>
     </g>
     ${note(380, 318, 'Both run on the server, so no extra app is needed: just a microphone and speakers.', 6.5)}
@@ -283,31 +292,73 @@ export const voicePicture = `
 /** Speech-to-text, step by step (roshani_saeed/stt.py). Same style as the librarian picture. */
 export const sttPicture = `
 <div class="pic pic-steps">
-  <div class="step" style="--i:0"><span class="emoji">🎤</span><b>You click the mic</b><small>The browser records your voice (button turns red)</small></div>
+  <div class="step" style="--i:0"><b>You click the mic</b><small>The browser records your voice (button turns red)</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:1"><span class="emoji">📤</span><b>Sent to the server</b><small>The recording goes to Flask at /api/stt/</small></div>
+  <div class="step" style="--i:1"><b>Sent to the server</b><small>The recording goes to Flask at /api/stt/</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:2"><span class="emoji">👂</span><b>faster-whisper listens</b><small>Skips the silence, writes down the words</small></div>
+  <div class="step" style="--i:2"><b>faster-whisper listens</b><small>Skips the silence, writes down the words</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:3"><span class="emoji">✍️</span><b>Text in the box</b><small>Your question is typed for you. Press Send.</small></div>
+  <div class="step" style="--i:3"><b>Text in the box</b><small>Your question is typed for you. Press Send.</small></div>
 </div>`;
 
 /** Text-to-speech, step by step (eman_saeed/tts.py). */
 export const ttsPicture = `
 <div class="pic pic-steps">
-  <div class="step" style="--i:0"><span class="emoji">🔊</span><b>You click Listen</b><small>Under any answer. It shows ⏳ Loading…</small></div>
+  <div class="step" style="--i:0"><b>You click Listen</b><small>Under any answer. It shows Loading…</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:1"><span class="emoji">🧹</span><b>Symbols removed</b><small>** # _ = -&gt; are taken out so they are not read aloud</small></div>
+  <div class="step" style="--i:1"><b>Symbols removed</b><small>** # _ = -&gt; are taken out so they are not read aloud</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:2"><span class="emoji">🗣️</span><b>pyttsx3 speaks</b><small>The computer's own voice, saved as a .wav file</small></div>
+  <div class="step" style="--i:2"><b>pyttsx3 speaks</b><small>The computer's own voice, saved as a .wav file</small></div>
   <span class="arrow">→</span>
-  <div class="step" style="--i:3"><span class="emoji">🎧</span><b>You hear it</b><small>The browser plays it. ⏹ Stop to stop.</small></div>
+  <div class="step" style="--i:3"><b>You hear it</b><small>The browser plays it. Stop to stop.</small></div>
 </div>`;
 
 /** Welcome slide: who we are and which part each of us built. */
 export const welcomePicture = `
 <div class="pic pic-team">
-  <div class="role pop" style="--d:0"><span class="emoji">🧠</span><b>Kamran</b><small>The brain: reading PDFs, ChromaDB search and the AI answers (RAG)</small></div>
-  <div class="role pop" style="--d:1"><span class="emoji">🎤</span><b>Roshni</b><small>The ears: speech-to-text, so you can ask by talking</small></div>
-  <div class="role pop" style="--d:2"><span class="emoji">🔊</span><b>Emman Sayeed</b><small>The voice: text-to-speech, so SmartBot reads answers aloud</small></div>
+  <div class="role pop" style="--d:0"><b>Kamran</b><small>The brain: reading PDFs, ChromaDB search and the AI answers (RAG)</small></div>
+  <div class="role pop" style="--d:1"><b>Roshni</b><small>The ears: speech-to-text, so you can ask by talking</small></div>
+  <div class="role pop" style="--d:2"><b>Emman Sayeed</b><small>The voice: text-to-speech, so SmartBot reads answers aloud</small></div>
+</div>`;
+
+/* ------------------------------------------------------------------
+   The simple RAG story (what is RAG, cutting into pieces, thank you).
+   ------------------------------------------------------------------ */
+
+/** Normal AI answers from memory; RAG looks in your PDF first, like an open-book exam. */
+export const ragIdeaPicture = `
+<div class="pic pic-compare">
+  <div class="card bad pop" style="--d:0">
+    <p class="card-title">A normal AI chatbot</p>
+    <p class="clock">Closed-book exam: answers from memory</p>
+    <div class="bubble q">What does our BI chapter say?</div>
+    <div class="bubble a">It has never seen your PDF… so it guesses.</div>
+    <p class="clock">might make things up</p>
+  </div>
+  <div class="vs pop" style="--d:1">vs</div>
+  <div class="card good pop" style="--d:2">
+    <p class="card-title">RAG (SmartBot)</p>
+    <p class="clock">Open-book exam: looks in YOUR PDF first</p>
+    <div class="bubble q">What does our BI chapter say?</div>
+    <div class="bubble a">BI turns data into insights for better decisions. <i>page 1</i></div>
+    <p class="clock">answers from your PDF, shows the page</p>
+  </div>
+</div>`;
+
+/** Steps 1 and 2: the PDF is cut into small pieces, each one remembers its page. */
+export const piecesPicture = `
+<div class="pic pic-team">
+  <div class="role pop" style="--d:0"><b>Piece 1 · page 1</b><small>“Business intelligence turns a company's data into insights…”</small></div>
+  <div class="role pop" style="--d:1"><b>Piece 2 · page 1</b><small>“…so managers can make better decisions.”</small></div>
+  <div class="role pop" style="--d:2"><b>Piece 3 · page 2</b><small>“Dashboards show the most important numbers…”</small></div>
+</div>`;
+
+/** Last slide: RAG in one line. */
+export const thanksPicture = `
+<div class="pic pic-steps">
+  <div class="step" style="--i:0"><b>Find</b><small>the right pieces of your PDF</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:1"><b>Answer</b><small>only from those pieces</small></div>
+  <span class="arrow">→</span>
+  <div class="step" style="--i:2"><b>Show the page</b><small>so you can check it</small></div>
 </div>`;

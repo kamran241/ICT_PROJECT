@@ -20,7 +20,11 @@ export type SceneName =
   | 'retrieve'
   | 'generate'
   | 'memory'
-  | 'boundaries';
+  | 'boundaries'
+  | 'ragIdea'
+  | 'rag'
+  | 'stt'
+  | 'tts';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -801,6 +805,346 @@ function boundariesScene(accent: string): SceneHandle {
   };
 }
 
+/* ------------------------------------------------------------------ simple story scenes: RAG, STT, TTS */
+
+/** A ring that grows and fades, like a sound wave. */
+function wave(color: THREE.ColorRepresentation) {
+  return new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 56), new THREE.MeshBasicMaterial({ color, transparent: true }));
+}
+/** k goes 0 → 1: the ring grows from `from` to `to` and fades out. */
+function setWave(ring: THREE.Object3D, k: number, from: number, to: number, alpha: number) {
+  ring.scale.setScalar(lerp(from, to, k));
+  fade(ring, alpha * (1 - k));
+}
+
+/** A row of bars that jump up and down, like a music player (`userData.bars`). */
+function soundBars(color: THREE.ColorRepresentation, count = 9) {
+  const group = new THREE.Group();
+  const bars: THREE.Mesh[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const bar = box(0.07, 1, 0.07, color);
+    bar.position.x = (i - (count - 1) / 2) * 0.12;
+    group.add(bar);
+    bars.push(bar);
+  }
+  group.userData.bars = bars;
+  return group;
+}
+function playBars(group: THREE.Object3D, t: number, loud: number) {
+  (group.userData.bars as THREE.Mesh[]).forEach((bar, i) => {
+    bar.scale.y = 0.06 + loud * (0.3 + 0.22 * Math.sin(t * 9 + i * 1.7));
+  });
+}
+
+/** A small card for one piece of the PDF, with its page number. */
+function pieceCard(text: string, color: THREE.ColorRepresentation) {
+  const group = new THREE.Group();
+  add(group, box(0.66, 0.22, 0.05, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.6), 0.95)); // light tint, visible on cream
+  add(group, box(0.05, 0.22, 0.06, color), v(-0.31, 0, 0.01));
+  add(group, label(text, { size: 0.1 }), v(0.03, 0, 0.05));
+  return group;
+}
+
+/** An answer card: white box, green top line, text and a page chip. */
+function answerCard(text: string, w = 2.1) {
+  const group = new THREE.Group();
+  add(group, box(w, 0.55, 0.04, '#fffaf0', 0.97));
+  add(group, box(w, 0.04, 0.05, GREEN), v(0, 0.255, 0.01));
+  add(group, label(text, { size: 0.11 }), v(-0.2, 0.02, 0.05));
+  add(group, label('page 1', { size: 0.1, bg: GREEN, bold: true }), v(w / 2 - 0.33, 0.02, 0.06));
+  return group;
+}
+
+function microphone() {
+  const group = new THREE.Group();
+  const head = orb(INK, 0.2, 0.3);
+  head.position.y = 0.22;
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 16), glow('#6b6478', 1, 0.2));
+  stick.position.y = -0.18;
+  group.add(head, stick);
+  group.userData.head = head;
+  return group;
+}
+
+function speaker(color: THREE.ColorRepresentation) {
+  const group = new THREE.Group();
+  const coneMaterial = glow(color, 1, 0.3);
+  coneMaterial.side = THREE.DoubleSide;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.45, 32, 1, true), coneMaterial);
+  cone.rotation.z = -Math.PI / 2; // the open side faces left, towards the listener
+  const magnet = box(0.22, 0.3, 0.3, INK);
+  magnet.position.x = 0.32;
+  group.add(cone, magnet);
+  return group;
+}
+
+/** What is RAG: a closed-book AI guesses; an open-book AI (RAG) reads your PDF first. */
+function ragIdeaScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const coreAt = v(0.75, 0.35);
+  const bookAt = v(-1.45, 0.35);
+  const core = add(group, llmCore(accent, 0.5), coreAt);
+  add(group, label('AI', { size: 0.16, color: accent, bold: true }), coreAt.clone().add(v(0, 0.75)));
+  const question = add(group, label('“What does our BI chapter say?”', { size: 0.15, bg: '#3d3550' }), v(0, 1.85));
+  const guess = add(group, label('“Hmm… maybe this?” = a guess', { size: 0.14, color: RED, bold: true }), coreAt.clone().add(v(0, -0.95)));
+  const book = add(group, paper(0.85, 1.1, 7), bookAt);
+  const bookLabel = add(group, label('your PDF', { size: 0.14, bold: true }), bookAt.clone().add(v(0, -0.78)));
+  const from = bookAt.clone().add(v(0.48, 0));
+  const to = coreAt.clone().add(v(-0.5, 0));
+  const link = add(group, beam(GREEN, 0.014, 0.8)) as THREE.Mesh;
+  const packets = [0, 1, 2].map(() => add(group, orb(GREEN, 0.06, 1.2)));
+  const answer = add(group, answerCard('BI turns data into insights.'), coreAt.clone().add(v(0, -1.05)));
+  const closed = add(group, label('Closed book: answers from memory', { size: 0.15, color: RED, bold: true }), v(0, -2.0));
+  const open = add(group, label('Open book (RAG): reads your PDF first', { size: 0.15, color: GREEN, bold: true }), v(0, -2.0));
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5, 0);
+      fade(question, seg(u, 0, 0.3));
+
+      // Step 1: no PDF, so the AI guesses (the red text shakes: it is not sure).
+      const bad = seg(u, 0.35, 0.65) * (1 - seg(u, 1.0, 1.2));
+      fade(guess, bad);
+      guess.position.x = coreAt.x + Math.sin(t * 9) * 0.03 * bad;
+      fade(closed, seg(u, 0.1, 0.4) * (1 - seg(u, 1.0, 1.2)));
+
+      // Step 2: the PDF slides in, a green line connects it, pieces flow to the AI, the answer appears.
+      const bookIn = seg(u, 1.1, 1.4);
+      fade(book, bookIn);
+      fade(bookLabel, bookIn);
+      book.position.copy(bookAt.clone().add(v(-0.6 * (1 - bookIn), 0)));
+      book.rotation.y = Math.sin(t * 0.6) * 0.2;
+      const grow = seg(u, 1.35, 1.6);
+      setBeam(link, from, mix(from, to, grow));
+      fade(link, grow > 0 ? 0.8 : 0);
+      packets.forEach((packet, i) => {
+        packet.position.copy(mix(from, to, (t * 0.6 + i / 3) % 1));
+        fade(packet, seg(u, 1.55, 1.65));
+      });
+      const ok = seg(u, 1.6, 1.9);
+      fade(answer, ok);
+      answer.scale.setScalar(lerp(0.3, 1, ok));
+      fade(open, bookIn);
+    },
+  };
+}
+
+/** How RAG works: cut the PDF → save the pieces → find the right ones → the AI answers. */
+function ragScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const pdfAt = v(-1.65, 1.2);
+  const dbAt = v(-1.65, -1.45);
+  const qAt = v(1.15, 1.95);
+  const coreAt = v(1.15, 0.3);
+  const answerAt = v(0.9, -1.5);
+
+  const pdf = add(group, paper(0.7, 0.9, 6), pdfAt);
+  add(group, label('your PDF', { size: 0.13, bold: true }), pdfAt.clone().add(v(0, 0.66)));
+  const db = add(group, database(accent, 0.42, 3), dbAt);
+  db.children.forEach((c) => (c.position.y -= 0.26));
+  const dbLabel = add(group, label('ChromaDB (database)', { size: 0.13, bold: true }), dbAt.clone().add(v(0, -0.58)));
+  const core = add(group, llmCore(accent, 0.45), coreAt);
+  const coreLabel = add(group, label('AI (Groq)', { size: 0.13, bold: true, color: accent }), coreAt.clone().add(v(0, 0.68)));
+
+  const colors = ['#1f9e85', '#d9733f', '#c4487f', '#2f7fc1'];
+  const pages = ['page 1', 'page 1', 'page 2', 'page 3'];
+  const rowAt = colors.map((_, i) => v(-0.5, 1.65 - i * 0.32));
+  const pieces = colors.map((c, i) => add(group, pieceCard(pages[i], c)));
+
+  const question = add(group, label('“What is BI?”', { size: 0.15, bg: '#3d3550' }), qAt);
+  const qOrb = add(group, orb(INK, 0.08, 1.4));
+  const foundAt = [v(-0.2, 0.15), v(-0.2, -0.2)];
+  const found = [0, 2].map((i) => add(group, pieceCard(pages[i], colors[i])));
+  const foundLabel = add(group, label('✓ found the matching pieces', { size: 0.12, color: GREEN, bold: true }), v(-0.2, 0.5));
+  const answer = add(group, answerCard('BI turns data into insights.'), answerAt);
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 3, 3.6) * 4, 0);
+      pdf.rotation.y = Math.sin(t * 0.6) * 0.25;
+
+      // Steps 1 and 2: pieces come out of the PDF, then drop into the database.
+      pieces.forEach((piece, i) => {
+        const out = seg(u, 0.2 + i * 0.15, 0.6 + i * 0.15);
+        const store = seg(u, 1.1 + i * 0.12, 1.55 + i * 0.12);
+        piece.position.copy(mix(mix(pdfAt, rowAt[i], out), dbAt.clone().add(v(0, 0.1)), store));
+        piece.scale.setScalar(lerp(1, 0.25, store));
+        fade(piece, out * (1 - seg(u, 1.45 + i * 0.12, 1.6 + i * 0.12)));
+      });
+      const saved = seg(u, 1.1, 1.8);
+      db.scale.setScalar(1 + 0.06 * Math.sin(t * 6) * (u > 1 && u < 2 ? 1 : 0));
+      fade(db, lerp(0.4, 1, saved));
+      fade(dbLabel, lerp(0.35, 1, saved));
+
+      // Step 3: the question goes to the database and the matching pieces come out.
+      const into = seg(u, 3.0, 3.4);
+      question.position.copy(mix(qAt, coreAt, into));
+      resize(question, lerp(1, 0.3, into));
+      fade(question, seg(u, 2.0, 2.25) * (1 - seg(u, 3.3, 3.4)));
+      const travel = seg(u, 2.2, 2.6);
+      qOrb.position.copy(mix(qAt, dbAt, travel));
+      fade(qOrb, travel > 0 && travel < 1 ? 1 : 0);
+      found.forEach((piece, j) => {
+        const up = seg(u, 2.6 + j * 0.1, 3.0 + j * 0.1);
+        piece.position.copy(mix(mix(dbAt, foundAt[j], up), coreAt, into));
+        piece.scale.setScalar(lerp(lerp(0.3, 1, up), 0.15, into));
+        fade(piece, up * (1 - seg(u, 3.3, 3.4)));
+      });
+      fade(foundLabel, seg(u, 2.8, 3.0) * (1 - seg(u, 3.0, 3.2)));
+
+      // Step 4: question + pieces go into the AI, and the answer comes out.
+      fade(coreLabel, lerp(0.35, 1, seg(u, 3.0, 3.3)));
+      fade(core, lerp(0.4, 1, seg(u, 2.0, 2.3)));
+      const out = seg(u, 3.4, 3.8);
+      answer.position.copy(mix(coreAt, answerAt, out));
+      answer.scale.setScalar(lerp(0.15, 1, out));
+      fade(answer, out);
+    },
+  };
+}
+
+/** Speech-to-text: you speak → the recording goes to the server → faster-whisper writes the words. */
+function sttScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const micAt = v(-1.7, 0.5);
+  const barsAt = v(-0.75, 0.5);
+  const coreAt = v(1.2, 0.5);
+  const boxAt = v(0, -1.5);
+
+  const mic = add(group, microphone(), micAt);
+  add(group, label('you speak', { size: 0.13, bold: true }), micAt.clone().add(v(0, -0.75)));
+  const rings = [0, 1, 2].map(() => add(group, wave(RED), micAt.clone().add(v(0, 0.22))));
+  const bars = add(group, soundBars(accent), barsAt);
+  const core = add(group, llmCore(accent, 0.45), coreAt);
+  const coreLabel = add(group, label('faster-whisper listens', { size: 0.13, bold: true, color: accent }), coreAt.clone().add(v(0, 0.7)));
+
+  const words = ['What', 'is', 'BI?'].map((w) => add(group, label(w, { size: 0.17, bold: true })));
+  const wordMid = [v(0.75, -0.45), v(1.2, -0.45), v(1.6, -0.45)];
+  const wordBox = [v(-0.85, boxAt.y), v(-0.42, boxAt.y), v(-0.02, boxAt.y)];
+  const inputBox = add(group, frame(3.2, 0.55, INK, 0.05), boxAt);
+  const boxLabel = add(group, label('question box', { size: 0.11, color: '#5b5266' }), boxAt.clone().add(v(-1.15, 0.45)));
+  const sendButton = add(group, label('Send ➤', { size: 0.12, bg: accent, bold: true }), boxAt.clone().add(v(1.15, 0, 0.05)));
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 2, 2.8) * 5, 0);
+
+      // Step 1: the mic turns red and sends out sound waves while it records.
+      const recording = u < 1 ? seg(u, 0, 0.2) : 1 - seg(u, 1.0, 1.15);
+      tint(mic.userData.head as THREE.Mesh, new THREE.Color(INK).lerp(new THREE.Color(RED), recording));
+      rings.forEach((ring, i) => setWave(ring, (t * 0.7 + i / 3) % 1, 0.3, 1.1, recording));
+
+      // Step 2: the recording (the bars) travels to the server.
+      const send = seg(u, 1.1, 1.8);
+      bars.position.copy(mix(barsAt, coreAt, send));
+      bars.scale.setScalar(lerp(1, 0.2, seg(u, 1.6, 1.9)));
+      fade(bars, seg(u, 0, 0.2) * (1 - seg(u, 1.8, 1.9)));
+      playBars(bars, t, u < 1.9 ? 1 : 0);
+
+      // Step 3: faster-whisper "thinks" and the words come out one by one.
+      fade(coreLabel, lerp(0.35, 1, seg(u, 1.7, 2.0)));
+      core.scale.setScalar(1 + 0.07 * Math.sin(t * 7) * (u > 1.9 && u < 2.8 ? 1 : 0));
+      words.forEach((word, i) => {
+        const pop = seg(u, 2.2 + i * 0.2, 2.5 + i * 0.2);
+        const land = seg(u, 3.0 + i * 0.1, 3.4 + i * 0.1);
+        word.position.copy(mix(mix(coreAt, wordMid[i], pop), wordBox[i], land));
+        fade(word, pop);
+      });
+
+      // Step 4: the words land in the question box, ready to send.
+      fade(inputBox, lerp(0.4, 1, seg(u, 2.9, 3.1)));
+      fade(boxLabel, lerp(0.4, 1, seg(u, 2.9, 3.1)));
+      fade(sendButton, seg(u, 3.5, 3.8));
+    },
+  };
+}
+
+/** Text-to-speech: click Listen → symbols are removed → pyttsx3 speaks → you hear it. */
+function ttsScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const cardAt = v(-0.6, 1.75);
+  const coreAt = v(1.35, -0.55);
+  const barsAt = v(0, -1.45);
+  const speakerAt = v(-1.55, -1.45);
+
+  const card = add(group, new THREE.Group(), cardAt);
+  add(card, box(2.6, 0.5, 0.04, '#fffaf0', 0.97));
+  add(card, box(2.6, 0.04, 0.05, accent), v(0, 0.23, 0.01));
+  add(card, label('SmartBot answer', { size: 0.11, color: '#5b5266' }), v(-0.65, 0, 0.05));
+  const listen = add(card, label('Listen', { size: 0.12, bg: accent, bold: true }), v(0.8, 0, 0.06));
+
+  // "**BI** = data -> insights": red pieces are symbols the voice must not read.
+  const tokens = [
+    { text: '**', bad: true },
+    { text: 'BI', bad: false },
+    { text: '=', bad: true },
+    { text: 'data', bad: false },
+    { text: '->', bad: true },
+    { text: 'insights', bad: false },
+  ];
+  const rawAt = tokens.map((_, i) => v(-1.9 + i * 0.62, 0.55));
+  const cleanAt = [v(-1.05, 0.55), v(-0.62, 0.55), v(-0.03, 0.55)];
+  const tokenLabels = tokens.map((tok) => add(group, label(tok.text, { size: 0.15, bold: true, color: tok.bad ? RED : INK })) as THREE.Sprite);
+  const cleanLabel = add(group, label('symbols removed', { size: 0.12, color: GREEN, bold: true }), v(-0.55, 1.05));
+
+  const core = add(group, llmCore(accent, 0.45), coreAt);
+  const coreLabel = add(group, label('pyttsx3 speaks', { size: 0.13, bold: true, color: accent }), coreAt.clone().add(v(0, 0.7)));
+  const bars = add(group, soundBars(accent), barsAt);
+  const box3d = add(group, speaker(accent), speakerAt);
+  const rings = [0, 1, 2].map(() => add(group, wave(accent), speakerAt.clone().add(v(-0.1, 0))));
+  const hearLabel = add(group, label('you hear it', { size: 0.13, bold: true }), speakerAt.clone().add(v(0, -0.55)));
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 2, 2.8) * 5, 0);
+
+      // Step 1: the answer appears and the Listen button is clicked (it bumps).
+      fade(card, seg(u, 0, 0.25));
+      resize(listen, 1 + 0.25 * Math.sin(Math.PI * seg(u, 0.4, 0.8)));
+
+      // Step 2: red symbols fall away; the real words slide together.
+      let good = 0;
+      tokens.forEach((tok, i) => {
+        const sprite = tokenLabels[i];
+        const appear = seg(u, 0.5 + i * 0.06, 0.8 + i * 0.06);
+        if (tok.bad) {
+          const fall = seg(u, 1.2, 1.7);
+          sprite.position.copy(rawAt[i].clone().add(v(0, -fall * 0.9)));
+          sprite.material.rotation = fall * 1.2;
+          fade(sprite, appear * (1 - fall));
+          return;
+        }
+        const j = good;
+        good += 1;
+        const close = seg(u, 1.5, 1.9);
+        const into = seg(u, 2.0 + j * 0.1, 2.4 + j * 0.1);
+        sprite.position.copy(mix(mix(rawAt[i], cleanAt[j], close), coreAt, into));
+        resize(sprite, lerp(1, 0.3, into));
+        fade(sprite, appear * (1 - seg(u, 2.3 + j * 0.1, 2.4 + j * 0.1)));
+      });
+      fade(cleanLabel, seg(u, 1.5, 1.8) * (1 - seg(u, 2.0, 2.2)));
+
+      // Step 3: pyttsx3 turns the words into sound.
+      fade(coreLabel, lerp(0.35, 1, seg(u, 2.0, 2.3)));
+      core.scale.setScalar(1 + 0.07 * Math.sin(t * 7) * (u > 2.2 && u < 3 ? 1 : 0));
+      bars.position.copy(mix(coreAt, barsAt, seg(u, 2.6, 3.1)));
+      fade(bars, seg(u, 2.6, 2.9));
+      playBars(bars, t, 1);
+
+      // Step 4: the speaker plays it.
+      const play = seg(u, 3.0, 3.3);
+      fade(box3d, lerp(0.4, 1, play));
+      box3d.scale.setScalar(1 + 0.05 * Math.sin(t * 12) * play);
+      rings.forEach((ring, i) => setWave(ring, (t * 0.7 + i / 3) % 1, 0.35, 1.0, play));
+      fade(hearLabel, seg(u, 3.1, 3.4));
+    },
+  };
+}
+
 const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   overview: overviewScene,
   upload: uploadScene,
@@ -810,6 +1154,10 @@ const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   generate: generateScene,
   memory: memoryScene,
   boundaries: boundariesScene,
+  ragIdea: ragIdeaScene,
+  rag: ragScene,
+  stt: sttScene,
+  tts: ttsScene,
 };
 
 export function buildScene(name: SceneName, accent: string): SceneHandle {

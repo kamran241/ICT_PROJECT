@@ -1008,8 +1008,7 @@ h1 {
 @keyframes step-glow {
   0%,
   25% {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 22%, rgba(255, 251, 243, 0.8));
+    background: color-mix(in srgb, var(--c, var(--accent)) 28%, #fffaf2);
     transform: translateY(-8px);
   }
   30%,
@@ -1023,6 +1022,18 @@ h1 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
+}
+
+.pic-team-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.pic-team-2 .role b {
+  font-size: 22px;
+}
+
+.pic-team-2 .role small {
+  font-size: 16px;
 }
 
 .role b {
@@ -1495,4 +1506,43 @@ h1 {
   margin: 6px 0;
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* Colourful cards everywhere: each card gets its own colour (--c),
+   a tinted background, a coloured border and bigger, darker text. */
+.card,
+.role,
+.step,
+.convo {
+  --c: #1f6feb;
+  border: 2px solid var(--c);
+  border-left-width: 8px;
+  background: color-mix(in srgb, var(--c) 14%, #fffaf2);
+}
+
+.role:nth-of-type(6n + 1), .step:nth-of-type(6n + 1) { --c: #d64545; }
+.role:nth-of-type(6n + 2), .step:nth-of-type(6n + 2) { --c: #e08a1e; }
+.role:nth-of-type(6n + 3), .step:nth-of-type(6n + 3) { --c: #1f6feb; }
+.role:nth-of-type(6n + 4), .step:nth-of-type(6n + 4) { --c: #7a5af8; }
+.role:nth-of-type(6n + 5), .step:nth-of-type(6n + 5) { --c: #12936f; }
+.role:nth-of-type(6n + 6), .step:nth-of-type(6n + 6) { --c: #b8860b; }
+.card.bad { --c: #d64545; }
+.card.good { --c: #12936f; }
+.convo:nth-of-type(1) { --c: #12936f; }
+.convo:nth-of-type(2) { --c: #d64545; }
+
+.role b,
+.step b,
+.card-title {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--c);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.pic small,
+.mini-steps {
+  color: #2b2b2b;
+  font-size: 14.5px;
 }

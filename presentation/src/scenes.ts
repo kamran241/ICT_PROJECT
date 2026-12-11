@@ -24,6 +24,8 @@ export type SceneName =
   | 'ragIdea'
   | 'rag'
   | 'stt'
+  | 'sttIdea'
+  | 'sttParts'
   | 'tts';
 
 /* ------------------------------------------------------------------ helpers */
@@ -1062,6 +1064,140 @@ function sttScene(accent: string): SceneHandle {
   };
 }
 
+/** STT idea: typing is slow (keys pressed one by one), talking is easy (the whole question at once). */
+function sttIdeaScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const kbAt = v(-1.5, 0.2);
+  const micAt = v(1.55, 0.35);
+  const lineY = -1.15;
+
+  // Left: a keyboard (3 rows of keys) and the question being typed letter by letter.
+  add(group, label('Typing', { size: 0.17, bold: true, color: RED }), kbAt.clone().add(v(0, 1.25)));
+  const keyboard = add(group, new THREE.Group(), kbAt);
+  const keys: THREE.Mesh[] = [];
+  for (let row = 0; row < 3; row += 1) {
+    for (let col = 0; col < 7; col += 1) {
+      const key = box(0.2, 0.2, 0.08, '#d9d2c6', 0.95);
+      key.position.set((col - 3) * 0.25 + row * 0.06, 0.3 - row * 0.27, 0);
+      keyboard.add(key);
+      keys.push(key);
+    }
+  }
+  keyboard.rotation.x = -0.55; // tilt it back, like a keyboard on a desk
+  const typedLeft = -2.45;
+  const typed = ['W', 'Wh', 'Wha', 'What', 'What i', 'What is', 'What is B'].map((s) =>
+    add(group, label(s, { size: 0.15, bold: true })),
+  );
+  const typeBox = add(group, frame(2.0, 0.42, INK, 0.05), v(-1.5, lineY));
+  const slow = add(group, label('slow: one key at a time', { size: 0.13, color: RED, bold: true }), v(-1.5, -1.75));
+
+  // Right: a microphone with sound waves, and the whole question appears at once.
+  add(group, label('Talking', { size: 0.17, bold: true, color: GREEN }), micAt.clone().add(v(0, 1.1)));
+  const mic = add(group, microphone(), micAt);
+  const rings = [0, 1, 2].map(() => add(group, wave(accent), micAt.clone().add(v(0, 0.22))));
+  const sayBox = add(group, frame(2.0, 0.42, INK, 0.05), v(1.55, lineY));
+  const said = add(group, label('What is BI?', { size: 0.15, bold: true }), v(1.55, lineY));
+  const easy = add(group, label('easy: just say it', { size: 0.13, color: GREEN, bold: true }), v(1.55, -1.75));
+
+  return {
+    group,
+    update(u, t) {
+      // Step 1: keys light up one after another and the text grows slowly.
+      const typing = u < 1.05 ? seg(u, 0, 0.15) : 1 - seg(u, 1.05, 1.25);
+      keys.forEach((key, i) => {
+        const pressed = typing * (Math.floor(t * 4) % keys.length === (i * 5) % keys.length ? 1 : 0);
+        key.position.z = -0.05 * pressed;
+        tint(key, new THREE.Color('#d9d2c6').lerp(new THREE.Color(RED), pressed));
+      });
+      const shown = Math.min(typed.length - 1, Math.floor(seg(u, 0.1, 0.95) * typed.length));
+      typed.forEach((word, i) => {
+        word.position.set(typedLeft + word.scale.x / 2, lineY, 0.05);
+        fade(word, i === shown ? lerp(1, 0.45, seg(u, 1.0, 1.2)) : 0);
+      });
+      fade(typeBox, lerp(1, 0.45, seg(u, 1.0, 1.2)));
+      fade(slow, seg(u, 0.5, 0.8) * lerp(1, 0.45, seg(u, 1.0, 1.2)));
+
+      // Step 2: the mic records (red, waves) and the full question pops in at once.
+      const talk = seg(u, 1.1, 1.3);
+      fade(mic, lerp(0.45, 1, talk));
+      tint(mic.userData.head as THREE.Mesh, new THREE.Color(INK).lerp(new THREE.Color(RED), talk * (1 - seg(u, 1.7, 1.8))));
+      rings.forEach((ring, i) => setWave(ring, (t * 0.7 + i / 3) % 1, 0.3, 1.0, talk * (1 - seg(u, 1.7, 1.8))));
+      fade(sayBox, lerp(0.45, 1, talk));
+      const pop = seg(u, 1.5, 1.7);
+      fade(said, pop);
+      resize(said, lerp(0.4, 1, pop));
+      fade(easy, seg(u, 1.6, 1.85));
+    },
+  };
+}
+
+/** STT parts: the chat page (mic button) → Flask server → stt.py with faster-whisper → words back. */
+function sttPartsScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const pageAt = v(-1.95, 0.2);
+  const flaskAt = v(0, 0.2);
+  const sttAt = v(1.95, 0.2);
+  const parts = [pageAt, flaskAt, sttAt].map((at) => add(group, frame(1.55, 1.7, accent, 0.08), at));
+  const names = [
+    ['Chat page', 'HTML: mic button'],
+    ['Flask server', 'route /api/stt/'],
+    ['stt.py', 'faster-whisper'],
+  ].map(([name, job], i) => {
+    const at = [pageAt, flaskAt, sttAt][i];
+    add(group, label(name, { size: 0.15, bold: true, color: accent }), at.clone().add(v(0, 1.1)));
+    return add(group, label(job, { size: 0.11 }), at.clone().add(v(0, -0.62)));
+  });
+
+  // What is drawn inside each box.
+  const mic = add(group, microphone(), pageAt.clone().add(v(0, 0.15)));
+  mic.scale.setScalar(0.85);
+  const server = add(group, new THREE.Group(), flaskAt.clone().add(v(0, 0.1)));
+  [0, 1, 2].forEach((i) => add(server, box(0.8, 0.18, 0.4, '#6b6478', 0.9), v(0, 0.25 - i * 0.24)));
+  const lights = [0, 1, 2].map((i) => add(server, orb(GREEN, 0.03, 1.4), v(0.3, 0.25 - i * 0.24, 0.21)));
+  const core = add(group, llmCore(accent, 0.36), sttAt.clone().add(v(0, 0.1)));
+
+  // The recording (red ball with sound bars) and the words travelling back.
+  const recording = add(group, new THREE.Group());
+  add(recording, orb(RED, 0.09, 1.2));
+  const bars = add(recording, soundBars(RED, 5), v(0, 0.22));
+  bars.scale.setScalar(0.6);
+  const words = add(group, label('“What is BI?”', { size: 0.18, bg: GREEN, bold: true }));
+  const captions = [
+    'You click the mic button on the chat page and speak',
+    'Flask receives the recording from the website',
+    'stt.py turns the sound into words and sends them back',
+  ].map((text) => add(group, label(text, { size: 0.14, bold: true }), v(0, -1.55)));
+  const low = v(0, -0.15);
+
+  return {
+    group,
+    update(u, t) {
+      const active = [seg(u, 0, 0.2), seg(u, 1.0, 1.3), seg(u, 2.0, 2.3)];
+      parts.forEach((part, i) => fade(part, lerp(0.35, 1, active[i])));
+      names.forEach((name, i) => fade(name, lerp(0.4, 1, active[i])));
+      captions.forEach((caption, i) => fade(caption, seg(u, i, i + 0.2) * (i < 2 ? 1 - seg(u, i + 0.9, i + 1) : 1)));
+
+      // Step 1: the mic turns red while it records.
+      tint(mic.userData.head as THREE.Mesh, new THREE.Color(INK).lerp(new THREE.Color(RED), seg(u, 0.2, 0.4) * (1 - seg(u, 0.9, 1.0))));
+
+      // Step 2: the recording travels to Flask, then on to stt.py.
+      const toFlask = seg(u, 0.9, 1.5);
+      const toStt = seg(u, 1.6, 2.2);
+      recording.position.copy(mix(mix(pageAt.clone().add(low), flaskAt.clone().add(low), toFlask), sttAt.clone().add(low), toStt));
+      fade(recording, seg(u, 0.4, 0.6) * (1 - seg(u, 2.15, 2.25)));
+      playBars(bars, t, 1);
+      lights.forEach((light, i) => fade(light, active[1] * (Math.floor(t * 5 + i) % 3 === 0 ? 1 : 0.25)));
+
+      // Step 3: faster-whisper spins, and the words travel back to the chat page.
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 2.1, 2.5) * 5, 0);
+      fade(core, lerp(0.4, 1, active[2]));
+      const back = seg(u, 2.5, 3.1);
+      words.position.copy(mix(sttAt.clone().add(v(0, -1.0)), pageAt.clone().add(v(0, -1.0)), back));
+      fade(words, seg(u, 2.4, 2.55));
+    },
+  };
+}
+
 /** Text-to-speech: click Listen → symbols are removed → pyttsx3 speaks → you hear it. */
 function ttsScene(accent: string): SceneHandle {
   const group = new THREE.Group();
@@ -1157,6 +1293,8 @@ const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   ragIdea: ragIdeaScene,
   rag: ragScene,
   stt: sttScene,
+  sttIdea: sttIdeaScene,
+  sttParts: sttPartsScene,
   tts: ttsScene,
 };
 

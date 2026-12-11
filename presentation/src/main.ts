@@ -219,25 +219,60 @@ const voiceSlide: Chapter = {
   pipeline: [],
 };
 
+const sttIdeaSlide: Chapter = {
+  label: 'STT: the idea',
+  eyebrow: 'Roshani / Speech-to-text (STT)',
+  title: 'Talk to SmartBot<br /><span>instead of typing.</span>',
+  description: 'My module is Speech-to-Text (STT). It turns your voice into written text, so you do not have to type every message yourself.',
+  visual: 'Typing vs talking.',
+  accent: '#2f7fc1',
+  scene: 'sttIdea',
+  body: uses([
+    ['WHAT', 'Speech-to-Text', 'Your spoken words become written text.'],
+    ['WHY', 'Easier to use', 'No need to type every message.'],
+    ['WHO', 'Everyone', 'Helpful when typing is slow or hard.'],
+  ]),
+  pipeline: [
+    { name: 'Typing', detail: 'slow', say: 'Without STT you type every letter yourself, one key at a time.' },
+    { name: 'Talking', detail: 'easy', say: 'With STT you just say your question, and it is written for you.' },
+  ],
+};
+
 const sttSlide: Chapter = {
   label: 'Speech-to-text',
-  eyebrow: 'Roshani / Speech-to-text (STT)',
+  eyebrow: 'Roshani / How STT works',
   title: 'Speak your question,<br /><span>it types it for you.</span>',
-  description: 'Click the mic button, ask out loud, click again. A few seconds later your words are in the question box.',
+  description: 'Click the microphone button, ask out loud, click again. A few seconds later your words are in the message box, and you press Send.',
   visual: 'How STT works.',
   accent: '#2f7fc1',
   scene: 'stt',
+  body: '<div class="callout-line">The recording is deleted right after it is turned into text.</div>',
+  pipeline: [
+    { name: 'Record', detail: 'mic button', say: 'You click the microphone button and speak. It turns red while it records.' },
+    { name: 'Send', detail: 'Flask', say: 'The recording is sent to our Flask server.' },
+    { name: 'Listen', detail: 'faster-whisper', say: 'faster-whisper listens and writes down the words.' },
+    { name: 'Type', detail: 'message box', say: 'The words appear in the message box. Press Send.' },
+  ],
+};
+
+const sttPartsSlide: Chapter = {
+  label: 'STT: what I used',
+  eyebrow: 'Roshani / What I built',
+  title: 'Three parts<br /><span>work together.</span>',
+  description: 'The microphone button is on the chat page, Flask handles the website\'s request, and my Python file stt.py turns the voice into text.',
+  visual: 'Page, server, stt.py.',
+  accent: '#2f7fc1',
+  scene: 'sttParts',
   body: uses([
-    ['UI', 'Browser microphone (MediaRecorder)', 'Records your voice. The mic button turns red while it listens.'],
-    ['API', 'Flask route /api/stt/', 'Receives the recording, saves it for a moment, then deletes it.'],
-    ['AI', 'faster-whisper (base model)', 'Free, runs on our own computer, no internet needed.'],
-    ['CODE', 'roshani_saeed/stt.py', 'Two small functions: load_model() and speech_to_text().'],
+    ['HTML', 'Microphone button', 'Added to the chat page. Turns red while recording.'],
+    ['FLASK', 'Python backend', 'Handles the website\'s request at /api/stt/.'],
+    ['AI', 'faster-whisper', 'Free speech model, runs on our own computer.'],
+    ['CODE', 'stt.py', 'load_model() and speech_to_text().'],
   ]),
   pipeline: [
-    { name: 'Record', detail: 'mic button', say: 'You click the mic and speak. It turns red while it records.' },
-    { name: 'Send', detail: '/api/stt/', say: 'The recording is sent to our Flask server.' },
-    { name: 'Listen', detail: 'faster-whisper', say: 'faster-whisper listens and writes down the words.' },
-    { name: 'Type', detail: 'question box', say: 'The words appear in the question box. Press Send.' },
+    { name: 'Chat page', detail: 'HTML', say: 'I added a microphone button to the chat page using HTML.' },
+    { name: 'Flask', detail: 'backend', say: 'Flask, our Python backend, receives the recording from the website.' },
+    { name: 'stt.py', detail: 'faster-whisper', say: 'My file stt.py uses faster-whisper to turn the sound into text and sends it back.' },
   ],
 };
 
@@ -423,7 +458,7 @@ const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries]
 const chapters: Chapter[] = [
   welcomeSlide, todaySlide, problemSlide, ragIdeaSlide, librarianSlide,
   piecesSlide, meaningSlide, honestSlide, exampleSlide,
-  sttSlide, ttsSlide, thanksSlide,
+  sttIdeaSlide, sttSlide, sttPartsSlide, ttsSlide, thanksSlide,
 ];
 
 // Technical slides we took out to keep the talk simple.

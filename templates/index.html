@@ -1,46 +1,67 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
+<!doctype html> <!-- tells the browser: this is a modern HTML page -->
+<!-- SmartBot's chat page. app.py sends this page when you open the website ("/").
+     This file is only the layout (what is on the page). static/style.css makes it look nice,
+     and static/app.js makes the buttons work. The "id" names below are how app.js finds each part. -->
+<html lang="en"> <!-- the page is in English (helps screen readers and translators) -->
+<head> <!-- settings for the page; nothing in here is shown on the screen -->
+    <meta charset="utf-8"> <!-- use UTF-8 so every letter and symbol shows correctly -->
+    <!-- fit the page to the screen width, so it also works on phones -->
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SmartBot</title>
+    <title>SmartBot</title> <!-- the name shown on the browser tab -->
     <!-- All colours and sizes live in this one file -->
+    <!-- the url_for part in double curly brackets is filled in by Flask (app.py) with the real address of static/style.css -->
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body> <!-- everything inside body is shown on the screen -->
 
 <!-- LEFT: saved chats and PDF upload -->
-<aside class="sidebar">
-    <h2 class="logo">SmartBot</h2>
+<aside class="sidebar"> <!-- the panel on the left side -->
+    <h2 class="logo">SmartBot</h2> <!-- the name at the top -->
+    <!-- starts a fresh, empty chat (app.js: newChat) -->
     <button id="new-chat" class="button">+ New chat</button>
 
-    <p class="label">Your chats</p>
+    <p class="label">Your chats</p> <!-- small heading above the list -->
+    <!-- the list of saved chats; it starts empty and app.js (loadChats) fills it in -->
     <ul id="chat-list"></ul>
 
+    <!-- The "Upload PDF" button. Clicking the label opens the hidden file picker inside it. -->
     <label class="button upload">
         Upload PDF
+        <!-- the real file picker: only .pdf files, hidden because the label above is the button.
+             When a file is chosen, app.js sends it to the server (/api/pdf/) -->
         <input id="pdf-file" type="file" accept=".pdf" hidden>
     </label>
+    <!-- shows "Reading the PDF..." and then "notes.pdf is ready!" (filled in by app.js) -->
     <p id="upload-status"></p>
-    <a href="/docs/">How it works</a>
+    <a href="/docs/">How it works</a> <!-- link to the help page (templates/docs.html) -->
 </aside>
 
 <!-- RIGHT: the conversation -->
-<main class="chat">
-    <header class="top-bar">
+<main class="chat"> <!-- the main area on the right -->
+    <header class="top-bar"> <!-- the bar at the top of the chat -->
+        <!-- the chat's title: "New chat", or the first question once the chat is saved -->
         <h1 id="chat-title">New chat</h1>
     </header>
 
+    <!-- all the question and answer bubbles appear here (app.js: addMessage) -->
     <div id="messages"></div>
 
+    <!-- The question box at the bottom. Pressing Send or Enter "submits" the form,
+         and app.js sends the question to the server (/api/chat/) -->
     <form id="chat-form" class="ask-box">
+        <!-- where you type. "placeholder" is the grey hint text; "required" blocks empty questions;
+             autocomplete="off" stops the browser from suggesting old text -->
         <input id="question" type="text" placeholder="Ask a question about your PDF..." autocomplete="off" required>
         <!-- Click to speak your question, click again to stop -->
+        <!-- type="button" so clicking the mic does NOT send the form; "title" shows on mouse hover -->
         <button id="mic-button" class="button mic" type="button" title="Speak your question">🎤</button>
+        <!-- type="submit": clicking it sends the question -->
         <button class="button" type="submit">Send</button>
     </form>
 </main>
 
+<!-- Load the code that makes everything work. It is at the end so the page parts above
+     already exist when the code looks for them by id. -->
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

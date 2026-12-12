@@ -26,7 +26,9 @@ export type SceneName =
   | 'stt'
   | 'sttIdea'
   | 'sttParts'
-  | 'tts';
+  | 'tts'
+  | 'ttsIdea'
+  | 'ttsSteps';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -1198,6 +1200,123 @@ function sttPartsScene(accent: string): SceneHandle {
   };
 }
 
+/** TTS idea: written text goes in, an artificial voice comes out. */
+function ttsIdeaScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const textAt = v(-1.6, 0.35);
+  const speakerAt = v(1.65, 0.35);
+
+  const page = add(group, paper(1.1, 1.35, 6), textAt);
+  const textLabel = add(group, label('written text', { size: 0.15, bold: true }), textAt.clone().add(v(0, -0.95)));
+  const sentence = add(group, label('“BI turns data into insights.”', { size: 0.14, bg: '#3d3550' }), v(0, 1.75));
+  const box3d = add(group, speaker(accent), speakerAt);
+  const voiceLabel = add(group, label('artificial voice', { size: 0.15, bold: true, color: accent }), speakerAt.clone().add(v(0, -0.95)));
+  const rings = [0, 1, 2].map(() => add(group, wave(accent), speakerAt.clone().add(v(-0.35, 0))));
+  const bars = add(group, soundBars(accent, 11), v(1.65, -1.25));
+
+  // Letters fly from the page into the speaker and become sound.
+  const letters = ['B', 'I', 'd', 'a', 't', 'a', 'i', 'n'].map((c) => add(group, label(c, { size: 0.16, bold: true })));
+  const from = textAt.clone().add(v(0.6, 0));
+  const to = speakerAt.clone().add(v(-0.3, 0));
+  const captionText = add(group, label('Step 1: you have written text', { size: 0.15, bold: true }), v(0, -1.95));
+  const captionVoice = add(group, label('Step 2: TTS reads it aloud', { size: 0.15, bold: true, color: GREEN }), v(0, -1.95));
+
+  return {
+    group,
+    update(u, t) {
+      // Step 1: the text appears.
+      const show = seg(u, 0, 0.3);
+      fade(page, show);
+      fade(textLabel, show);
+      fade(sentence, seg(u, 0.2, 0.5));
+      page.rotation.y = Math.sin(t * 0.6) * 0.2;
+      fade(captionText, show * (1 - seg(u, 1.0, 1.15)));
+
+      // Step 2: letters stream into the speaker, which pulses and sends out sound.
+      const speak = seg(u, 1.1, 1.35);
+      fade(box3d, lerp(0.35, 1, speak));
+      fade(voiceLabel, lerp(0.35, 1, speak));
+      box3d.scale.setScalar(1 + 0.08 * Math.sin(t * 10) * speak);
+      letters.forEach((letter, i) => {
+        const k = (t * 0.55 + i / letters.length) % 1;
+        letter.position.copy(mix(from, to, k));
+        letter.position.y += Math.sin(k * Math.PI) * 0.35;
+        fade(letter, speak * Math.sin(k * Math.PI));
+      });
+      rings.forEach((ring, i) => setWave(ring, (t * 0.7 + i / 3) % 1, 0.35, 1.2, speak));
+      fade(bars, speak);
+      playBars(bars, t, speak);
+      fade(captionVoice, seg(u, 1.1, 1.3));
+    },
+  };
+}
+
+/** TTS steps: text input → processing → analysis → speech generation → audio output. */
+function ttsStepsScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const xs = [-2.4, -1.2, 0, 1.2, 2.4];
+  const at = xs.map((x, i) => v(x, i % 2 === 0 ? 0.55 : -0.05)); // gentle zigzag so labels never touch
+  const names = ['1 Text input', '2 Processing', '3 Analysis', '4 Generation', '5 Audio output'];
+  const stations = at.map(() => add(group, new THREE.Group()));
+  stations.forEach((s, i) => s.position.copy(at[i]));
+  const nameLabels = names.map((n, i) => add(group, label(n, { size: 0.14, bold: true, color: accent }), at[i].clone().add(v(0, 0.78))));
+
+  // 1: a page of text.
+  add(stations[0], paper(0.55, 0.7, 4));
+  // 2: the text split into its parts: words, punctuation, sentence.
+  ['#1f9e85', '#d9733f', '#7a5af8'].forEach((c, i) => add(stations[1], box(0.5 - i * 0.08, 0.13, 0.12, c), v(0, 0.2 - i * 0.2)));
+  // 3: pronunciation and pauses: bars of different heights with a gap (a pause).
+  [0.25, 0.4, 0.18, 0, 0.32, 0.22].forEach((h, i) => {
+    if (h) add(stations[2], box(0.07, h, 0.07, accent), v(-0.25 + i * 0.1, 0));
+  });
+  // 4: the speech synthesis model.
+  const core = add(stations[3], llmCore(accent, 0.3));
+  // 5: a speaker with sound waves.
+  add(stations[4], speaker(accent)).scale.setScalar(0.7);
+  const rings = [0, 1, 2].map(() => add(group, wave(accent), at[4].clone().add(v(-0.32, 0))));
+
+  // A glowing dot carries the text from station to station.
+  const dot = add(group, orb(GREEN, 0.07, 1.4));
+  const links = at.slice(0, 4).map((a, i) => {
+    const link = add(group, beam(accent, 0.01, 0.5)) as THREE.Mesh;
+    setBeam(link, a, at[i + 1]);
+    return link;
+  });
+  const captions = [
+    'The user enters or uploads written text',
+    'The text is split into words, punctuation and sentences',
+    'Pronunciation, grammar and pauses are worked out',
+    'A speech model turns the text into an artificial voice',
+    'The voice plays through speakers, or is saved as an audio file',
+  ].map((c) => add(group, label(c, { size: 0.16, bold: true }), v(0, -1.45)));
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5 + seg(u, 3, 3.8) * 5, 0);
+      stations.forEach((s, i) => {
+        const on = seg(u, i, i + 0.25); // switched on when its step starts
+        const now = on * (1 - seg(u, i + 1, i + 1.2)); // the current step is a bit bigger
+        fade(s, lerp(0.3, 1, on));
+        fade(nameLabels[i], lerp(0.35, 1, on));
+        s.scale.setScalar(1.35 * (1 + 0.15 * now)); // 1.35 = bigger on the projector
+        s.rotation.y = i === 3 ? 0 : Math.sin(t * 0.8 + i) * 0.25 * now;
+      });
+      links.forEach((link, i) => fade(link, lerp(0.15, 0.6, seg(u, i + 0.7, i + 1))));
+      captions.forEach((c, i) => fade(c, seg(u, i, i + 0.2) * (i < 4 ? 1 - seg(u, i + 0.9, i + 1) : 1)));
+
+      // The dot rests at the current station and moves to the next one at the end of each step.
+      const step = Math.min(4, Math.floor(u));
+      const move = step < 4 ? seg(u, step + 0.75, step + 1) : 0;
+      dot.position.copy(mix(at[step], at[Math.min(4, step + 1)], move).add(v(0, -0.62)));
+      fade(dot, u < 4.5 ? 1 : 0);
+
+      // Step 5: the speaker sends out sound waves.
+      rings.forEach((ring, i) => setWave(ring, (t * 0.7 + i / 3) % 1, 0.25, 0.9, seg(u, 4, 4.2)));
+    },
+  };
+}
+
 /** Text-to-speech: click Listen → symbols are removed → pyttsx3 speaks → you hear it. */
 function ttsScene(accent: string): SceneHandle {
   const group = new THREE.Group();
@@ -1296,6 +1415,8 @@ const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   sttIdea: sttIdeaScene,
   sttParts: sttPartsScene,
   tts: ttsScene,
+  ttsIdea: ttsIdeaScene,
+  ttsSteps: ttsStepsScene,
 };
 
 export function buildScene(name: SceneName, accent: string): SceneHandle {

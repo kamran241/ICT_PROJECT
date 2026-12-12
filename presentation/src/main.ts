@@ -5,7 +5,7 @@ import { notes } from './notes';
 import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
 import {
   chunkDiagramPicture, codePicture, examplePicture, honestPicture, meaningPicture,
-  piecesPicture, problemPicture, ragPicture, thanksPicture, todayPicture, toolsPicture, voicePicture, welcomePicture,
+  piecesPicture, problemPicture, ragPicture, thanksPicture, todayPicture, toolsPicture, ttsFeaturesPicture, voicePicture, welcomePicture,
 } from './pictures';
 
 type Chapter = {
@@ -276,19 +276,55 @@ const sttPartsSlide: Chapter = {
   ],
 };
 
+const ttsIdeaSlide: Chapter = {
+  label: 'TTS: the idea',
+  eyebrow: 'Emman / Text-to-speech (TTS)',
+  title: 'Text in,<br /><span>voice out.</span>',
+  description: 'Text-to-Speech (TTS) is a technology that converts written text into spoken audio. It lets computers read text aloud using an artificial voice.',
+  visual: 'Text becomes a voice.',
+  accent: '#b3602f',
+  scene: 'ttsIdea',
+  body: uses([
+    ['IN', 'Written text', 'For example, SmartBot\'s answer.'],
+    ['OUT', 'Spoken audio', 'An artificial voice reads it aloud.'],
+  ]),
+  pipeline: [
+    { name: 'Written text', detail: 'input', say: 'We start with written text, like an answer from SmartBot.' },
+    { name: 'Spoken audio', detail: 'output', say: 'TTS turns it into speech and an artificial voice reads it aloud.' },
+  ],
+};
+
+const ttsStepsSlide: Chapter = {
+  label: 'TTS: how it works',
+  eyebrow: 'Emman / How does it work?',
+  title: 'TTS works in<br /><span>five steps.</span>',
+  description: 'The text goes in, is processed and analysed, a speech model turns it into a voice, and the voice comes out.',
+  visual: 'The five steps of TTS.',
+  accent: '#b3602f',
+  scene: 'ttsSteps',
+  body: '<div class="callout-line">Click a step at the bottom to replay it. Space pauses the animation.</div>',
+  pipeline: [
+    { name: 'Text input', detail: 'enter text', say: '1. Text input: the user enters or uploads written text.' },
+    { name: 'Processing', detail: 'words, punctuation', say: '2. Text processing: the system looks at the words, punctuation and sentence structure.' },
+    { name: 'Analysis', detail: 'pronunciation, pauses', say: '3. Text analysis: it works out pronunciation, grammar and pauses.' },
+    { name: 'Generation', detail: 'speech model', say: '4. Speech generation: a speech synthesis model turns the text into an artificial voice.' },
+    { name: 'Output', detail: 'speakers / file', say: '5. Audio output: the speech plays through speakers or is given as an audio file.' },
+  ],
+};
+
 const ttsSlide: Chapter = {
-  label: 'Text-to-speech',
-  eyebrow: 'Eman / Text-to-speech (TTS)',
+  label: 'TTS in SmartBot',
+  eyebrow: 'Emman / TTS in SmartBot',
   title: 'Click Listen,<br /><span>hear the answer.</span>',
   description: 'Every answer has a Listen button. SmartBot reads the answer out loud, without saying the symbols.',
-  visual: 'How TTS works.',
+  visual: 'How TTS works in SmartBot.',
   accent: '#b3602f',
   scene: 'tts',
   body: uses([
-    ['UI', 'Listen button', 'Added under every answer. Only one answer talks at a time.'],
-    ['API', 'Flask route /api/tts/', 'Gets the text, sends back a .wav sound file.'],
-    ['AI', 'pyttsx3', 'Uses the voices already on the computer. Offline, speed 175 words a minute.'],
-    ['CODE', 'eman_saeed/tts.py', 'Two small functions: clean_text() and text_to_speech().'],
+    ['PAGE', 'Listen button', 'Added under every answer. Only one answer talks at a time.'],
+    ['FLASK', 'Route /api/tts/', 'Gets the text, sends back a .wav sound file.'],
+    ['VOICE', 'pyttsx3', 'Uses the voices already on the computer. Offline, 175 words a minute.'],
+    ['CODE', 'eman_saeed/tts.py', 'clean_text() and text_to_speech().'],
   ]),
   pipeline: [
     { name: 'Click', detail: 'Listen', say: 'You click Listen under an answer.' },
@@ -296,6 +332,18 @@ const ttsSlide: Chapter = {
     { name: 'Speak', detail: 'pyttsx3', say: 'pyttsx3 turns the words into a voice.' },
     { name: 'Play', detail: 'browser', say: 'The browser plays it. You hear the answer.' },
   ],
+};
+
+const ttsFeaturesSlide: Chapter = {
+  label: 'TTS: features',
+  eyebrow: 'Emman / Main features of TTS',
+  title: 'Main features<br /><span>of TTS.</span>',
+  description: 'These are the main features TTS systems offer. The coloured tag on each card shows how far SmartBot has it today.',
+  visual: 'Six TTS features.',
+  accent: '#b3602f',
+  picture: ttsFeaturesPicture,
+  body: '<div class="callout-line">Green = in SmartBot. Orange = partly. Grey = an idea for the future.</div>',
+  pipeline: [],
 };
 
 const techChapters: Chapter[] = [
@@ -458,7 +506,8 @@ const [intro, upload, chunk, embeddings, retrieve, generate, memory, boundaries]
 const chapters: Chapter[] = [
   welcomeSlide, todaySlide, problemSlide, ragIdeaSlide, librarianSlide,
   piecesSlide, meaningSlide, honestSlide, exampleSlide,
-  sttIdeaSlide, sttSlide, sttPartsSlide, ttsSlide, thanksSlide,
+  sttIdeaSlide, sttSlide, sttPartsSlide,
+  ttsIdeaSlide, ttsStepsSlide, ttsSlide, ttsFeaturesSlide, thanksSlide,
 ];
 
 // Technical slides we took out to keep the talk simple.

@@ -362,3 +362,14 @@ export const thanksPicture = `
   <span class="arrow">→</span>
   <div class="step" style="--i:2"><b>Show the page</b><small>so you can check it</small></div>
 </div>`;
+
+/** Emman's six TTS features, each marked with how far SmartBot has it. */
+export const ttsFeaturesPicture = `
+<div class="pic pic-team">
+  <div class="role pop" style="--d:0"><b>Text conversion</b><small>Turns written text into spoken words</small><span class="tag yes">In SmartBot</span></div>
+  <div class="role pop" style="--d:1"><b>Multiple languages</b><small>English, Urdu and others, depending on the system</small><span class="tag part">Partly: needs that voice installed</span></div>
+  <div class="role pop" style="--d:2"><b>Voice selection</b><small>Lets users pick a different voice</small><span class="tag no">Not yet: default voice</span></div>
+  <div class="role pop" style="--d:3"><b>Audio download</b><small>Save the speech as an audio file</small><span class="tag no">Not yet: we only play it</span></div>
+  <div class="role pop" style="--d:4"><b>Natural speech</b><small>AI voices that sound more natural</small><span class="tag no">Not yet: built-in voice</span></div>
+  <div class="role pop" style="--d:5"><b>Speed control</b><small>Adjust how fast it speaks</small><span class="tag part">Partly: fixed at 175 in code</span></div>
+</div>`;

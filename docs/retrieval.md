@@ -17,13 +17,13 @@ When a search is submitted:
 
 The collection is configured with cosine distance and ChromaDB's HNSW vector
 index. A lower distance means a closer match; it is not a percentage or
-confidence score. Retrieval does not apply a relevance threshold, so results
-may still be returned when they are not a good match. If the collection is
+confidence score. Chunks with a distance above `MAX_DISTANCE` (0.85) are
+dropped, so off-topic questions return few or no results. If the collection is
 empty, retrieval returns no results.
 
 The function returns matching text chunks. It does not generate a
-natural-language answer; an LLM would need to be added as a separate step to
-summarize the retrieved context.
+natural-language answer; the chat route passes the chunks to
+[`kamran/llm.py`](../kamran/llm.py), which asks the LLM to write the answer.
 
 ## Use the Python function
 

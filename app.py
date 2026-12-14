@@ -25,12 +25,14 @@ from kamran.llm import LLMConfigurationError, LLMRequestError, generate_answer  
 from kamran.reterivial import retrieve_top_k  # Finding the closest PDF pieces.
 from roshani_saeed.stt import speech_to_text  # Roshni: voice -> text.
 from eman_saeed.tts import text_to_speech  # Emman: text -> voice.
+from Waiz_Daniel.routes import study_rescue_bp
 
 # Load the .env file that sits next to this file, so os.getenv("GROQ_API_KEY") works.
 load_dotenv(Path(__file__).resolve().with_name(".env"))
 
 app = Flask(__name__)  # Create the web server.
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB upload limit.
+app.register_blueprint(study_rescue_bp)
 chat_db.init_db()  # Make sure the chat tables exist before the first request.
 
 

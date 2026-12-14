@@ -62,6 +62,13 @@ body {
 .sidebar a {
     color: var(--sidebar-text);
 }
+.sidebar .study-rescue {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
 
 /* The list of saved chats */
 #chat-list {

@@ -1,0 +1,2 @@
+"""SmartBot Study Rescue module."""
+

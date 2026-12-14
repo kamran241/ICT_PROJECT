@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartBot - Study Rescue</title>
+  <link rel="stylesheet" href="{{ url_for('study_rescue.static', filename='study_rescue.css') }}">
+</head>
+<body>
+  <main class="dashboard">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Academic Recovery Dashboard</p>
+        <h1>SmartBot Study Rescue</h1>
+        <p id="welcome-text">Build a clear recovery plan for every remaining topic.</p>
+      </div>
+      <div class="status-card">
+        <span>Remaining hours</span>
+        <strong id="remaining-hours">0h</strong>
+      </div>
+    </header>
+
+    <section class="grid">
+      <form id="profile-form" class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Step 1</p>
+            <h2>Student profile</h2>
+          </div>
+        </div>
+        <label>Student name<input id="student-name" name="student_name" required></label>
+        <label>Course or subject<input id="course-name" name="course_name"></label>
+        <div class="two-columns">
+          <label>Exam date<input id="exam-date" name="exam_date" type="date"></label>
+          <label>Study hours / week<input id="study-hours" name="study_hours_per_week" type="number" min="0" step="0.5" value="10"></label>
+        </div>
+        <button type="submit" class="primary-button">Save profile</button>
+      </form>
+
+      <section class="panel topic-manager">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Step 2</p>
+            <h2>Syllabus topics</h2>
+          </div>
+        </div>
+        <form id="topic-form" class="topic-form">
+          <label class="topic-name">Topic name<input id="topic-name" required placeholder="e.g. Data structures"></label>
+          <label>Importance<select id="topic-importance"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <label>Difficulty<select id="topic-difficulty"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <label>Est. hours<input id="topic-hours" type="number" min="0.5" step="0.5" value="2"></label>
+          <label>Deadline<input id="topic-deadline" type="date"></label>
+          <button type="submit" class="secondary-button">Add topic</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Topic</th><th>Priority</th><th>Progress</th><th>Deadline</th><th></th></tr></thead>
+            <tbody id="topic-list"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel recovery-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Step 3</p>
+          <h2>Dynamic recovery schedule</h2>
+        </div>
+        <button id="recalculate-button" class="primary-button" type="button">Recalculate / Dynamic Recovery</button>
+      </div>
+      <div id="schedule-list" class="schedule-list"></div>
+    </section>
+
+    <section class="workspace-grid">
+      <section class="panel notes-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Study materials</p>
+            <h2>Notes &amp; syllabus</h2>
+          </div>
+        </div>
+        <form id="upload-form" class="upload-form">
+          <label for="upload-input">Upload PDFs, images, or study files</label>
+          <div class="upload-controls">
+            <input id="upload-input" name="files" type="file" multiple
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv">
+            <button type="submit" class="secondary-button">Upload files</button>
+          </div>
+          <p class="form-hint">PDF, PNG, JPG, WEBP, TXT, MD, or CSV · 15 MB max per file</p>
+        </form>
+        <p class="form-hint">Check one or more uploads to include them in preparation items and Study AI.</p>
+        <div class="notes-layout">
+          <div>
+            <h3 class="subheading">Your uploads</h3>
+            <div id="files-list" class="files-list"></div>
+          </div>
+          <article class="notes-viewer">
+            <div class="notes-viewer-heading">
+              <h3 id="note-title">Select an upload to view it</h3>
+              <a id="open-original" href="#" target="_blank" rel="noopener" hidden>Open original</a>
+            </div>
+            <img id="note-image" class="note-image" alt="Preview of the selected uploaded image" hidden>
+            <pre id="note-content" class="note-content">Extracted text from your selected PDF or study file will appear here.</pre>
+            <button id="generate-prep" class="secondary-button" type="button" disabled>
+              Generate / update for checked uploads
+            </button>
+            <p id="prep-status" class="provider-status" hidden></p>
+            <div>
+              <h4 class="subheading">Preparation items</h4>
+              <div id="preparation-list" class="preparation-list">
+                <p class="empty-state">Select a note to see its preparation items.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel tutor-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Grounded in selected uploads</p>
+            <h2>Study AI</h2>
+          </div>
+        </div>
+        <p id="ai-config-warning" class="ai-config-warning" {% if ai_configured %}hidden{% endif %}>
+          No usable OpenAI or Groq key is configured. Study Rescue will still use local, note-grounded
+          preparation, teaching excerpts, and quizzes. To enable AI answers and image analysis, add a real
+          <code>OPENAI_API_KEY</code> or <code>GROQ_API_KEY</code> to the project-root <code>.env</code>
+          file and restart Flask.
+        </p>
+        <p class="form-hint">Select one or more notes or images under Your uploads before asking a question.</p>
+        <label for="ai-prompt">What would you like help with?</label>
+        <textarea id="ai-prompt" rows="3" placeholder="Ask for an explanation, summary, or extra examples..."></textarea>
+        <div class="ai-actions">
+          <button type="button" class="primary-button" data-ai-mode="teach">Teach &amp; Analyze Notes</button>
+          <button type="button" class="secondary-button" data-ai-mode="search">Online Search</button>
+          <button type="button" class="secondary-button" data-ai-mode="quiz">Quiz from Notes</button>
+        </div>
+        <p id="ai-provider-status" class="provider-status" hidden></p>
+        <div id="ai-output" class="ai-output" role="status" aria-live="polite">
+          Select notes, then choose a Study AI action.
+        </div>
+        <label for="quiz-answers">Your quiz answers</label>
+        <textarea id="quiz-answers" rows="3" placeholder="After generating a quiz, enter your answers here..."></textarea>
+        <button id="grade-quiz" type="button" class="secondary-button" disabled>Grade my answers</button>
+      </section>
+    </section>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('study_rescue.static', filename='study_rescue.js') }}"></script>
+</body>
+</html>

@@ -142,8 +142,9 @@
           Select notes, then choose a Study AI action.
         </div>
         <label for="quiz-answers">Your quiz answers</label>
-        <textarea id="quiz-answers" rows="3" placeholder="After generating a quiz, enter your answers here..."></textarea>
+        <textarea id="quiz-answers" rows="3" placeholder="Enter one numbered answer per line, e.g. 1. your answer"></textarea>
         <button id="grade-quiz" type="button" class="secondary-button" disabled>Grade my answers</button>
+        <div id="quiz-grade-result" class="quiz-grade-result" role="status" aria-live="polite" hidden></div>
       </section>
     </section>
   </main>

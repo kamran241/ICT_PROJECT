@@ -375,6 +375,46 @@ class StudyRescueFeatureTests(unittest.TestCase):
         self.assertIn("1. WRONG", incorrect["answer"])
         self.assertIn("Transmission Control Protocol", graded["answer"])
 
+    def test_quiz_api_generates_and_grades_answers(self):
+        uploaded = self.upload(
+            "network-notes.txt",
+            b"Transmission Control Protocol provides reliable, ordered delivery between applications.",
+        )
+        file_id = uploaded.json["file"]["id"]
+        with patch.dict(
+            os.environ, {"OPENAI_API_KEY": "", "GROQ_API_KEY": ""}
+        ):
+            quiz = self.client.post(
+                "/study-rescue/api/ai",
+                json={"mode": "quiz", "file_ids": [file_id], "message": ""},
+            )
+            self.assertEqual(quiz.status_code, 200)
+            answer = json.loads(quiz.json["quiz_context"])["items"][0]["answer"]
+
+            graded = self.client.post(
+                "/study-rescue/api/ai",
+                json={
+                    "mode": "quiz",
+                    "file_ids": [file_id],
+                    "message": f"1. {answer}",
+                    "quiz_context": quiz.json["quiz_context"],
+                },
+            )
+            incorrect = self.client.post(
+                "/study-rescue/api/ai",
+                json={
+                    "mode": "quiz",
+                    "file_ids": [file_id],
+                    "message": "1. not the answer",
+                    "quiz_context": quiz.json["quiz_context"],
+                },
+            )
+
+        self.assertEqual(graded.status_code, 200)
+        self.assertIn("1. RIGHT", graded.json["answer"])
+        self.assertIn("Score: 1/1 correct.", graded.json["answer"])
+        self.assertIn("1. WRONG", incorrect.json["answer"])
+
     def test_local_preparation_uses_note_text_and_matching_syllabus_topics(self):
         uploaded_file = {
             "extension": ".txt",

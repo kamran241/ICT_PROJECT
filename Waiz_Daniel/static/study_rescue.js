@@ -115,6 +115,26 @@ function renderPreparationItems(items) {
     `<p class="empty-state">No preparation items yet. Check uploads and generate items from them.</p>`;
 }
 
+function showQuizGrade(message) {
+  const result = document.querySelector("#quiz-grade-result");
+  result.replaceChildren();
+  for (const line of String(message || "").split("\n").filter(Boolean)) {
+    const item = document.createElement("div");
+    item.className = "quiz-grade-line";
+    if (/^\s*\d+\.\s+RIGHT\b/i.test(line)) {
+      item.classList.add("is-correct");
+    } else if (/^\s*\d+\.\s+WRONG\b|^\s*\d+\.\s+NOT ANSWERED\b/i.test(line)) {
+      item.classList.add("is-incorrect");
+    } else if (/^\s*Score:/i.test(line)) {
+      item.classList.add("is-score");
+    }
+    item.textContent = line;
+    result.append(item);
+  }
+  result.hidden = false;
+  result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 async function loadPreparationItems(fileId) {
   const data = await api(`/api/files/${fileId}/preparation`);
   const file = uploadedFiles.find((item) => item.id === fileId);
@@ -213,6 +233,7 @@ document.querySelector("#files-list").addEventListener("change", (event) => {
   document.querySelector("#generate-prep").disabled = selectedFileIds.size === 0;
   latestQuizContext = "";
   document.querySelector("#grade-quiz").disabled = true;
+  document.querySelector("#quiz-grade-result").hidden = true;
 });
 
 document.querySelector("#files-list").addEventListener("click", async (event) => {
@@ -258,18 +279,21 @@ document.querySelector("#generate-prep").addEventListener("click", async () => {
 });
 
 async function runStudyAI(mode, grading = false) {
+  const gradeButton = document.querySelector("#grade-quiz");
   const fileIds = [...document.querySelectorAll("[data-select-file]:checked")]
     .map((input) => Number(input.dataset.selectFile));
   if (fileIds.length === 0) {
-    showToast("Select at least one note or image first.");
+    const message = "Select at least one note or image first.";
+    if (grading) showQuizGrade(message);
+    else showToast(message);
     return;
   }
   if (grading && !latestQuizContext) {
-    showToast("Generate a quiz before submitting answers.");
+    showQuizGrade("Generate a quiz before submitting answers.");
     return;
   }
   if (grading && !document.querySelector("#quiz-answers").value.trim()) {
-    showToast("Enter your answers before asking Study AI to grade them.");
+    showQuizGrade("Enter your answers before asking Study AI to grade them.");
     return;
   }
   if (mode === "quiz" && !grading) {
@@ -280,7 +304,16 @@ async function runStudyAI(mode, grading = false) {
   const answerBox = document.querySelector("#ai-output");
   const providerStatus = document.querySelector("#ai-provider-status");
   providerStatus.hidden = true;
-  answerBox.textContent = "Study AI is working...";
+  if (grading) {
+    gradeButton.disabled = true;
+    gradeButton.textContent = "Grading...";
+    showQuizGrade("Checking your answers against the selected notes...");
+  } else {
+    answerBox.textContent = "Study AI is working...";
+    if (mode === "quiz") {
+      document.querySelector("#quiz-grade-result").hidden = true;
+    }
+  }
   try {
     const data = await api("/api/ai", {
       method: "POST",
@@ -293,7 +326,11 @@ async function runStudyAI(mode, grading = false) {
         quiz_context: grading ? latestQuizContext : "",
       }),
     });
-    answerBox.textContent = data.answer;
+    if (grading) {
+      showQuizGrade(data.answer);
+    } else {
+      answerBox.textContent = data.answer;
+    }
     const details = [
       data.provider ? `Answered by ${data.provider}.` : "",
       ...(data.warnings || []),
@@ -302,10 +339,17 @@ async function runStudyAI(mode, grading = false) {
     providerStatus.hidden = details.length === 0;
     if (mode === "quiz" && !grading) {
       latestQuizContext = data.quiz_context || data.answer;
-      document.querySelector("#grade-quiz").disabled = false;
+      gradeButton.disabled = false;
     }
   } catch (error) {
-    answerBox.textContent = error.message;
+    if (grading) showQuizGrade(`Could not grade your answers: ${error.message}`);
+    else answerBox.textContent = error.message;
+  } finally {
+    if (grading) {
+      gradeButton.textContent = "Grade my answers";
+      gradeButton.disabled =
+        !latestQuizContext || !document.querySelector("#quiz-answers").value.trim();
+    }
   }
 }
 
@@ -316,8 +360,8 @@ document.querySelectorAll("[data-ai-mode]").forEach((button) => {
 document.querySelector("#grade-quiz").addEventListener("click", () => runStudyAI("quiz", true));
 
 document.querySelector("#quiz-answers").addEventListener("input", (event) => {
-  document.querySelector("#grade-quiz").disabled =
-    !latestQuizContext || !event.target.value.trim();
+  const button = document.querySelector("#grade-quiz");
+  button.disabled = !latestQuizContext || !event.target.value.trim();
 });
 
 document.querySelector("#profile-form").addEventListener("submit", async (event) => {

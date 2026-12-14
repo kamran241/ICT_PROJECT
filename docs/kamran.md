@@ -148,10 +148,10 @@ Texts with a similar meaning get similar numbers. For example, "money the compan
 2. Cuts each page into pieces (`split_text_into_chunks`) and remembers each piece's page.
 3. If there is no text at all, it stops with the message "No extractable text found in this PDF."
 4. Makes a unique fingerprint of the file (a SHA-256 hash), used for the piece ids.
-5. Deletes old pieces of a file with the same name, so uploading it again does not make duplicates.
+5. **Empties the database:** deletes every old piece, so only the new PDF is kept. This happens only after the new PDF passed step 3, so a bad file never wipes the old one.
 6. Saves every piece in ChromaDB with its text, its numbers, the file name and the page.
 
-**Say this:** "This is the main upload function. It reads the PDF, cuts it into pieces, turns them into numbers, and saves everything in ChromaDB with the file name and page number. If the same file is uploaded again, the old pieces are replaced."
+**Say this:** "This is the main upload function. It reads the PDF, cuts it into pieces, turns them into numbers, and saves everything in ChromaDB with the file name and page number. Each upload replaces the old PDF, so SmartBot always answers from the newest file."
 
 ---
 
@@ -175,11 +175,12 @@ Texts with a similar meaning get similar numbers. For example, "money the compan
 - **Gets back:** a list of the closest pieces, each with its text, file name, page and distance.
 
 **What it does:**
-1. Checks that the question is not empty.
-2. If no PDF has been uploaded yet, returns an empty list.
-3. Turns the question into 384 numbers, **with the same model** used for the pieces, so they can be compared.
-4. Asks ChromaDB for the 5 pieces with the closest numbers.
-5. Keeps only the pieces with a distance of 0.85 or less.
+1. If no PDF has been uploaded yet, returns an empty list.
+2. Turns the question into 384 numbers, **with the same model** used for the pieces, so they can be compared.
+3. Asks ChromaDB for the 5 pieces with the closest numbers.
+4. Keeps only the pieces with a distance of 0.85 or less.
+
+(It does not check for an empty question: `app.py` already did that before calling it.)
 
 **Say this:** "This function turns the question into numbers, the same way as the PDF pieces, and asks ChromaDB for the 5 closest pieces. Pieces that are too far away are removed. The result is the part of the PDF that answers the question."
 
@@ -250,8 +251,8 @@ Only the last 6 messages of the chat are sent to the AI, so it remembers the con
 
 | Table | One row is | Columns |
 |---|---|---|
-| `chats` | one conversation | id, title (the first question), created and updated time |
-| `messages` | one question or answer | id, which chat, role (user or assistant), the text, the PDF sources, time |
+| `chats` | one conversation | id, title (the first question), last-updated time |
+| `messages` | one question or answer | id, which chat, role (user or assistant), the text, the PDF sources |
 
 Deleting a chat automatically deletes its messages (`ON DELETE CASCADE`).
 

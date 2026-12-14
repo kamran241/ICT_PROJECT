@@ -39,9 +39,10 @@ for match in matches:
     print("Cosine distance:", match["distance"])
 ```
 
-`query_text` must contain non-whitespace text. `top_k` must be a positive
-integer and defaults to `3`. If fewer chunks are stored than requested, the
-function returns only the available chunks.
+`top_k` defaults to `5`. The function does not validate its input: pass a
+non-empty question and a `top_k` of at least 1 (`app.py` checks the question
+before calling it). If fewer chunks are stored than requested, the function
+returns only the available chunks.
 
 ## Search API
 
@@ -56,7 +57,6 @@ Send a JSON request to `POST /api/search/`. For example, in PowerShell:
 ```powershell
 $body = @{
     query = "What does the document say about belonging?"
-    top_k = 3
 } | ConvertTo-Json
 
 Invoke-RestMethod `
@@ -85,9 +85,9 @@ A successful response has this shape:
 }
 ```
 
-The `results` list is ordered from closest to least close. The API returns
-HTTP `400` with an `error` message if the body is not a JSON object, `query`
-is missing or blank, or `top_k` is not a positive integer. An empty
+The API always returns up to 3 chunks, ordered from closest to least close.
+It returns HTTP `400` with an `error` message if the body is not a JSON
+object, or `query` is missing or blank. An empty
 collection returns HTTP `200` with `"count": 0` and an empty `results` list.
 
 ## Embedding model availability

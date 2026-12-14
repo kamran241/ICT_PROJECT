@@ -21,11 +21,7 @@ MAX_DISTANCE = 0.85
 # "-> list[dict[str, Any]]" means: this function returns a list of dictionaries.
 def retrieve_top_k(query_text: str, top_k: int = 5, max_distance: float = MAX_DISTANCE) -> list[dict[str, Any]]:
     """Return the closest stored PDF chunks that are relevant enough; lower distances are closer."""
-    query = query_text.strip()  # Remove spaces at the start and end of the question.
-    if not query:  # An empty question cannot be searched: stop with an error.
-        raise ValueError("Query text cannot be empty.")
-    if top_k < 1:  # We must ask for at least one chunk.
-        raise ValueError("top_k must be at least 1.")
+    # app.py has already checked that the question is not empty, so we do not check it again here.
 
     collection_size = collection.count()  # How many chunks are saved in the database.
     if collection_size == 0:  # No PDF uploaded yet: nothing to find, return an empty list.
@@ -33,7 +29,7 @@ def retrieve_top_k(query_text: str, top_k: int = 5, max_distance: float = MAX_DI
 
     # Turn the question into its list of numbers. We send a list with one question,
     # so we take the first (and only) result with [0].
-    query_embedding = generate_embeddings([query])[0]
+    query_embedding = generate_embeddings([query_text])[0]
     # Ask ChromaDB for the closest chunks.
     results = collection.query(
         query_embeddings=[query_embedding],  # The question's numbers.

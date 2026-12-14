@@ -6,10 +6,11 @@
 export const notes: Record<string, string[]> = {
   'Welcome': [
     'Good morning everyone, and welcome!',
-    'We are Kamran, Roshni and Emman. Our project is SmartBot: a chatbot that answers questions about your PDFs.',
+    'We are Kamran, Roshni, Emman and Waiz. Our project is SmartBot: a chatbot that answers questions about your PDFs.',
     '(Kamran) I built the brain: how SmartBot finds the answer. This is called RAG, and I will explain it.',
     '(Roshni) I built speech-to-text: you can ask by talking.',
     '(Emman) I built text-to-speech: SmartBot can read the answer out loud.',
+    '(Waiz) I built Study Rescue: a study plan before the exam, and an AI tutor for your notes.',
   ],
   'The problem today': [
     'Let us start with a big question: today we have more information than ever. But can we find what we need?',
@@ -114,9 +115,32 @@ export const notes: Record<string, string[]> = {
     'Natural speech: newer systems use AI to make voices sound more natural. SmartBot uses the computer\'s built-in voice.',
     'Speed control lets users adjust the speaking speed. In SmartBot the speed is set to 175 words a minute in the code.',
   ],
+  'Study Rescue: the plan': [
+    '(Waiz) My part is Study Rescue. It helps a student who is behind on their studies make a plan before the exam.',
+    'Step one: the student enters the exam date, how many hours a week they can study, and the syllabus topics. Each topic gets an importance and a difficulty from 1 to 5.',
+    'Step two: planner.py gives every topic a priority score: importance times 2, plus difficulty times 1.5. A close deadline adds extra points.',
+    'In the animation, Databases has importance 5 and difficulty 4, so it scores 16 and goes to the top.',
+    'Step three: the hours of the week are shared out by score. A higher score gets more hours, and each topic gets its own day.',
+    'When the student finishes some hours, Recalculate builds a new plan from what is left.',
+  ],
+  'Study Rescue: Study AI': [
+    '(Waiz) The second part is the Study AI.',
+    'The student uploads notes: PDFs, photos of handwritten notes, or text files.',
+    'Teach and analyse: the AI explains the notes simply and lists the key points.',
+    'Online search: it adds examples from the web, and keeps them separate from the notes.',
+    'Quiz: it writes five questions from the notes, then grades the answers right or wrong and explains the correct answer.',
+    'It uses Groq, the same AI service as SmartBot. If no AI key is set, it still makes a simple summary or quiz by itself.',
+  ],
+  'Study Rescue in SmartBot': [
+    '(Waiz) How it fits into SmartBot.',
+    'There is a Study Rescue button on the chat page. It runs on the same Flask server, and app.py switches it on with one line.',
+    'All my code is in the Waiz_Daniel folder: routes.py for the web addresses, planner.py for the plan, ai_tutor.py for the AI, and database.py for the data.',
+    'It keeps its own SQLite database, study_rescue.db, and its own uploads folder, separate from the chat.',
+    'There are 21 automatic tests in test_study_rescue.py that check it works.',
+  ],
   'Thank you': [
     'To sum up: SmartBot uses RAG. It finds the right pieces of your PDF, answers only from them, and shows the page.',
-    'And you can talk to it and listen to it.',
+    'You can talk to it and listen to it, and Study Rescue helps you plan and practise before the exam.',
     'Now a quick live demo. Then we are happy to answer your questions. Thank you!',
   ],
 };

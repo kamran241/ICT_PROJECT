@@ -95,6 +95,31 @@ function addMessage(type, text, sources = []) {
 
 ---
 
+## The helper: `post()` (used by Parts 3, 4 and 5)
+
+```js
+async function post(url, body) {
+    const isFile = body instanceof FormData;
+    const response = await fetch(url, {
+        method: "POST",
+        headers: isFile ? {} : { "Content-Type": "application/json" },
+        body: isFile ? body : JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+    return { ok: response.ok, data: data };
+}
+```
+
+- This is the one place where the page **sends data to Flask and reads the reply**.
+- `body` is either a file (`FormData`, for the PDF and the voice recording) or normal data (sent as JSON, for a question).
+- `fetch(...)` sends it, and `await` waits for the answer.
+- If the reply is broken (for example the server crashed), it uses the message "Something went wrong."
+- It gives back `ok` (did it work?) and `data` (the server's reply).
+
+**Say this:** "Asking a question, uploading a PDF and the mic all send data to Flask the same way, so that code is written once, in a small function called `post`. It sends the data with `fetch`, waits for the reply, and tells us whether it worked."
+
+---
+
 ## Part 3: Ask a question (the most important part)
 
 ```js
@@ -106,12 +131,7 @@ document.getElementById("chat-form").onsubmit = async (event) => {
     addMessage("user", question);
     const waiting = addMessage("bot waiting", "Thinking...");
 
-    const response = await fetch("/api/chat/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: question, chat_id: chatId }),
-    });
-    const data = await response.json()...;
+    const { ok, data } = await post("/api/chat/", { question: question, chat_id: chatId });
     waiting.remove();
 
     addMessage("bot", data.answer, data.sources);
@@ -124,11 +144,11 @@ Step by step:
 2. `preventDefault()`: stops the page from reloading.
 3. It reads your question. If it is empty, it stops.
 4. It shows your question and a "Thinking..." bubble.
-5. **`fetch("/api/chat/")`**: sends the question to Flask as JSON. `await` waits for the answer. On the server, this runs RAG: find the PDF pieces, then the AI writes the answer.
+5. **`post("/api/chat/", ...)`**: sends the question to Flask as JSON and waits for the answer. On the server, this runs RAG: find the PDF pieces, then the AI writes the answer.
 6. It removes "Thinking..." and shows the answer with its pages.
 7. If this was a new chat, it remembers the `chat_id` the server gave it.
 
-**Say this:** "When you press Send, JavaScript shows your question, then sends it to Flask at `/api/chat/` using `fetch`. Flask runs RAG and sends back the answer and the pages. JavaScript removes 'Thinking...' and shows the answer."
+**Say this:** "When you press Send, JavaScript shows your question, then sends it to Flask at `/api/chat/` with our `post` helper. Flask runs RAG and sends back the answer and the pages. JavaScript removes 'Thinking...' and shows the answer."
 
 ---
 
@@ -140,15 +160,14 @@ pdfFile.onchange = async () => {
     form.append("file", pdfFile.files[0]);
     uploadStatus.textContent = "Reading the PDF...";
 
-    const response = await fetch("/api/pdf/", { method: "POST", body: form });
-    const data = await response.json()...;
-    uploadStatus.textContent = response.ok ? `${data.filename} is ready!` : data.error;
+    const { ok, data } = await post("/api/pdf/", form);
+    uploadStatus.textContent = ok ? `${data.filename} is ready!` : data.error;
 };
 ```
 
 - `onchange`: runs when you choose a file.
 - `FormData`: the way to send a **file** to the server (JSON is only for text).
-- It sends the PDF to `/api/pdf/`. Flask cuts it into pieces and saves them in ChromaDB.
+- `post` sends the PDF to `/api/pdf/`. Flask cuts it into pieces and saves them in ChromaDB.
 - Then it shows "notes.pdf is ready!", or the error message.
 
 **Say this:** "When you choose a PDF, JavaScript packs the file into a FormData and sends it to `/api/pdf/`. Flask reads it, cuts it into pieces and saves them. Then the page says the PDF is ready."
@@ -175,7 +194,7 @@ micButton.onclick = async () => {
 
 - **First click:** `getUserMedia` asks "Allow microphone?". Then `MediaRecorder`, the browser's built-in recorder, starts recording, and the button turns red.
 - **Second click:** recording stops. The sound pieces are joined into one file (`Blob`) and passed to `sendRecording`.
-- `sendRecording` sends the file to `/api/stt/` with `fetch`. On the server, `stt.py` (faster-whisper) turns it into text, and JavaScript puts the words in the question box.
+- `sendRecording` sends the file to `/api/stt/` with `post`. On the server, `stt.py` (faster-whisper) turns it into text, and JavaScript puts the words in the question box.
 
 **Say this:** "The first click turns on the browser's recorder and the button turns red. The second click stops it, and JavaScript sends the recording to `/api/stt/`. Roshni's `stt.py` turns it into text, and the words appear in the question box."
 

@@ -216,7 +216,7 @@
                     <p>The temporary upload directory is deleted after the request finishes. The indexed content remains in ChromaDB; the original uploaded PDF is not retained by this route.</p>
                     <h3>Answering a question</h3>
                     <div class="flow" aria-label="Question answering sequence">
-                        <div class="flow-step"><b>1 · Browser</b><span>Sends a question and <code>top_k: 3</code> to <code>/api/chat/</code>.</span></div>
+                        <div class="flow-step"><b>1 · Browser</b><span>Sends the question to <code>/api/chat/</code>.</span></div>
                         <div class="flow-step"><b>2 · Embed query</b><span>Uses the same Sentence Transformer model used for PDF chunks.</span></div>
                         <div class="flow-step"><b>3 · Retrieve</b><span>ChromaDB returns the nearest text chunks and their source/page metadata.</span></div>
                         <div class="flow-step"><b>4 · Generate</b><span>Groq receives the question plus retrieved text and returns an answer with citations.</span></div>
@@ -249,12 +249,12 @@
                             </tbody>
                         </table>
                     </div>
-                    <p><code>collection.upsert()</code> inserts new IDs and updates records with IDs that already exist. Re-uploading identical bytes updates those same IDs. A changed PDF has a different content hash and new IDs; the current code does not remove older chunks for the prior version automatically.</p>
+                    <p><code>collection.upsert()</code> inserts new IDs and updates records with IDs that already exist. Before saving, <code>process_pdf()</code> deletes every chunk already in the collection, so the database only ever holds the most recently uploaded PDF. A PDF with no extractable text is rejected before anything is deleted.</p>
                 </section>
 
                 <section id="retrieval">
                     <h2>4. Retrieval with cosine distance</h2>
-                    <p>For a question, <code>retrieve_top_k()</code> trims the input, encodes it using <code>generate_embeddings([query])</code>, and calls <code>collection.query()</code> with the query vector. ChromaDB's configured HNSW index finds up to <code>top_k</code> nearby vectors and returns the text, metadata, and distance.</p>
+                    <p>For a question, <code>retrieve_top_k()</code> encodes it using <code>generate_embeddings([query_text])</code>, and calls <code>collection.query()</code> with the query vector. ChromaDB's configured HNSW index finds up to <code>top_k</code> nearby vectors and returns the text, metadata, and distance.</p>
                     <h3>Cosine similarity in plain language</h3>
                     <p>Cosine similarity compares the angle between two vectors. A value closer to 1 indicates directions are more alike; a value near 0 indicates little directional similarity. ChromaDB reports cosine <em>distance</em> rather than similarity; for this metric, distance is <code>1 - cosine_similarity</code>. Therefore, lower distance means a closer match.</p>
                     <pre><code>query_embedding = generate_embeddings([query])[0]
@@ -270,7 +270,7 @@ results = collection.query(
                 <section id="ai">
                     <h2>5. How the AI receives retrieved content</h2>
                     <ol>
-                        <li><code>chat()</code> calls <code>retrieve_top_k(question, top_k)</code>.</li>
+                        <li><code>chat()</code> calls <code>retrieve_top_k(question)</code>, which finds up to 5 pieces.</li>
                         <li>If no chunks are found, Flask returns a helpful no-context answer without calling Groq.</li>
                         <li><code>generate_answer(question, results)</code> formats each text chunk with its PDF name and page number.</li>
                         <li>The Groq chat-completions request contains a system instruction and a user message with the question plus the formatted document context.</li>
@@ -287,8 +287,8 @@ results = collection.query(
                     <div class="function"><h3><code>index()</code> — <code>GET /</code></h3><p>Renders <code>templates/index.html</code>, the PDF chat interface.</p></div>
                     <div class="function"><h3><code>docs()</code> — <code>GET /docs/</code></h3><p>Renders this documentation page at a stable URL. The chat page's “System docs” link points here. In local development, visit <code>http://127.0.0.1:5000/docs/</code>.</p></div>
                     <div class="function"><h3><code>upload_pdf()</code> — <code>POST /api/pdf/</code></h3><p>Reads multipart field <code>file</code>, checks that it has a name and a <code>.pdf</code> extension, sanitizes the filename, saves it temporarily, calls <code>process_pdf()</code>, and returns <code>201</code> JSON on success. Missing/invalid files and PDFs with no extractable text return <code>400</code>. The app-level upload limit is 25 MiB.</p></div>
-                    <div class="function"><h3><code>search_chunks()</code> — <code>POST /api/search/</code></h3><p>Validates a JSON object with a non-empty string <code>query</code> and positive integer <code>top_k</code> (default 3), calls <code>retrieve_top_k()</code>, and returns the query, result count, and matching chunks as JSON. It does not call the language model.</p></div>
-                    <div class="function"><h3><code>chat()</code> — <code>POST /api/chat/</code></h3><p>Validates <code>question</code> and <code>top_k</code>; retrieves relevant passages; returns a no-context response if there are no matches; otherwise calls <code>generate_answer()</code>. It deduplicates source/page pairs for the <code>sources</code> response field. Missing Groq configuration returns <code>503</code>; a Groq request failure returns <code>502</code>.</p></div>
+                    <div class="function"><h3><code>search_chunks()</code> — <code>POST /api/search/</code></h3><p>Validates a JSON object with a non-empty string <code>query</code>, calls <code>retrieve_top_k()</code> for up to 3 chunks, and returns the query, result count, and matching chunks as JSON. It does not call the language model.</p></div>
+                    <div class="function"><h3><code>chat()</code> — <code>POST /api/chat/</code></h3><p>Validates <code>question</code>; retrieves relevant passages; returns a no-context response if there are no matches; otherwise calls <code>generate_answer()</code>. It deduplicates source/page pairs for the <code>sources</code> response field. Missing Groq configuration returns <code>503</code>; a Groq request failure returns <code>502</code>.</p></div>
                     <div class="function"><h3><code>speech_to_text()</code> — <code>POST /api/stt/</code></h3><p>Reads multipart field <code>audio</code>, accepts a fixed list of audio extensions, saves the recording temporarily, rejects an empty recording, calls <code>transcribe_audio()</code>, and returns <code>{"transcription": ...}</code>. Invalid format, missing audio, or no recognized speech returns <code>400</code>.</p></div>
                     <div class="function"><h3><code>text_to_speech()</code> — <code>POST /api/tts/</code></h3><p>Validates a JSON string <code>text</code> (not blank and at most 10,000 characters), synthesizes a WAV file in a temporary directory, reads its bytes before cleanup, and returns it as <code>audio/wav</code>.</p></div>
                     <p>At module startup, <code>load_dotenv()</code> loads the project environment file; <code>Flask(__name__)</code> creates the server; and <code>MAX_CONTENT_LENGTH</code> enforces the request upload limit. The <code>if __name__ == "__main__"</code> block starts Flask's development server when running <code>python app.py</code>.</p>
@@ -308,7 +308,7 @@ results = collection.query(
                 <section id="answer-functions">
                     <h2>8. Retrieval and LLM functions</h2>
                     <p class="file-label">Files: <code>kamran/reterivial.py</code> and <code>kamran/llm.py</code></p>
-                    <div class="function"><h3><code>retrieve_top_k(query_text, top_k=3)</code></h3><p>Rejects blank query text and <code>top_k</code> below 1; checks collection size; returns <code>[]</code> if empty; embeds the query; runs ChromaDB's vector query with document, metadata, and distance fields; then zips those values into a list of match dictionaries. It requests no more records than the collection contains.</p></div>
+                    <div class="function"><h3><code>retrieve_top_k(query_text, top_k=5)</code></h3><p>Checks collection size; returns <code>[]</code> if empty; embeds the query; runs ChromaDB's vector query with document, metadata, and distance fields; then zips those values into a list of match dictionaries. It requests no more records than the collection contains.</p></div>
                     <div class="function"><h3><code>LLMConfigurationError</code> and <code>LLMRequestError</code></h3><p>Small, distinct exception types: the first represents a missing/placeholder Groq API key; the second represents a failed Groq call or an empty model response. The Flask route maps these to explicit HTTP errors.</p></div>
                     <div class="function"><h3><code>generate_answer(question, chunks)</code></h3><p>Reads <code>GROQ_API_KEY</code>, creates source-labelled context from the retrieved chunks, constructs the Groq client, and calls <code>chat.completions.create()</code> with the selected model and system/user messages. It wraps Groq API errors as <code>LLMRequestError</code>, rejects empty output, and returns trimmed answer text.</p></div>
                 </section>
@@ -365,14 +365,14 @@ results = collection.query(
                                 <tr><td><code>GET /</code></td><td>None</td><td>Chat page HTML.</td></tr>
                                 <tr><td><code>GET /docs/</code></td><td>None</td><td>This documentation page HTML.</td></tr>
                                 <tr><td><code>POST /api/pdf/</code></td><td>Multipart field <code>file</code> containing a PDF</td><td><code>{"status":"indexed","filename":"..."}</code> with HTTP 201.</td></tr>
-                                <tr><td><code>POST /api/search/</code></td><td>JSON: <code>{"query":"...", "top_k":3}</code></td><td>Query, count, and matching text/metadata/distance records.</td></tr>
-                                <tr><td><code>POST /api/chat/</code></td><td>JSON: <code>{"question":"...", "top_k":3}</code></td><td>Question, generated answer, and deduplicated source/page list.</td></tr>
+                                <tr><td><code>POST /api/search/</code></td><td>JSON: <code>{"query":"..."}</code></td><td>Query, count, and matching text/metadata/distance records.</td></tr>
+                                <tr><td><code>POST /api/chat/</code></td><td>JSON: <code>{"question":"...", "chat_id":1}</code></td><td>Question, generated answer, and deduplicated source/page list.</td></tr>
                                 <tr><td><code>POST /api/stt/</code></td><td>Multipart field <code>audio</code></td><td><code>{"transcription":"..."}</code>.</td></tr>
                                 <tr><td><code>POST /api/tts/</code></td><td>JSON: <code>{"text":"..."}</code></td><td>WAV audio response.</td></tr>
                             </tbody>
                         </table>
                     </div>
-                    <p>Most input validation errors return HTTP <code>400</code> with an <code>error</code> field. Search/chat require a positive integer <code>top_k</code>; the chat browser currently requests three chunks.</p>
+                    <p>Most input validation errors return HTTP <code>400</code> with an <code>error</code> field. Search returns up to 3 chunks and chat uses up to 5.</p>
                 </section>
 
                 <section id="run-host">

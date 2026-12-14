@@ -5,7 +5,7 @@ import { notes } from './notes';
 import { buildScene, disposeScene, type SceneHandle, type SceneName } from './scenes';
 import {
   chunkDiagramPicture, codePicture, examplePicture, honestPicture, meaningPicture,
-  piecesPicture, problemPicture, ragPicture, thanksPicture, todayPicture, toolsPicture, ttsFeaturesPicture, voicePicture, welcomePicture,
+  piecesPicture, problemPicture, ragPicture, studyFilesPicture, thanksPicture, todayPicture, toolsPicture, ttsFeaturesPicture, voicePicture, welcomePicture,
 } from './pictures';
 
 type Chapter = {
@@ -30,7 +30,7 @@ const welcomeSlide: Chapter = {
   label: 'Welcome',
   eyebrow: 'Welcome / Our team',
   title: 'Welcome!<br /><span>Meet the SmartBot team.</span>',
-  description: 'We are three students who built a chatbot that reads your PDFs, answers your questions, and can even listen and talk.',
+  description: 'We are four students who built a chatbot that reads your PDFs, answers your questions, and can even listen and talk.',
   visual: 'The team.',
   accent: '#6a5acd',
   picture: welcomePicture,
@@ -346,6 +346,55 @@ const ttsFeaturesSlide: Chapter = {
   pipeline: [],
 };
 
+const studyIdeaSlide: Chapter = {
+  label: 'Study Rescue: the plan',
+  eyebrow: 'Waiz / Study Rescue',
+  title: 'Behind on studies?<br /><span>Get a rescue plan.</span>',
+  description: 'Study Rescue builds a study plan before the exam. The student adds topics, and SmartBot decides what to study first and for how long.',
+  visual: 'From topics to a day-by-day plan.',
+  accent: '#1f7a8c',
+  scene: 'studyPlan',
+  body: uses([
+    ['IN', 'Profile and topics', 'Exam date, hours per week, and each topic\'s importance and difficulty.'],
+    ['SCORE', 'Priority', 'Importance × 2 + difficulty × 1.5, plus extra when the deadline is close.'],
+    ['OUT', 'Schedule', 'The week\'s hours shared out by score, one topic per day.'],
+  ]),
+  pipeline: [
+    { name: 'Add topics', detail: 'profile + syllabus', say: 'The student enters the exam date, study hours per week, and the syllabus topics.' },
+    { name: 'Score', detail: 'planner.py', say: 'Every topic gets a priority score from its importance, difficulty and deadline.' },
+    { name: 'Schedule', detail: 'build_schedule()', say: 'The hours are shared out by score, so the most urgent topic comes first.' },
+  ],
+};
+
+const studyAiSlide: Chapter = {
+  label: 'Study Rescue: Study AI',
+  eyebrow: 'Waiz / Study AI',
+  title: 'Upload your notes,<br /><span>learn three ways.</span>',
+  description: 'Upload notes as PDFs, photos or text files. The Study AI can teach them, search the web for examples, or quiz you and grade your answers.',
+  visual: 'Notes in, three ways to learn out.',
+  accent: '#1f7a8c',
+  scene: 'studyTutor',
+  body: '<div class="callout-line">If no AI key is set, it still works: it makes a simple summary or quiz from the notes itself.</div>',
+  pipeline: [
+    { name: 'Upload notes', detail: 'PDF, photo, text', say: 'The student uploads notes: PDFs, photos of handwritten notes, or text files.' },
+    { name: 'Teach', detail: 'explain + summarise', say: 'Teach and analyse: the AI explains the notes in simple words and lists the key points.' },
+    { name: 'Online search', detail: 'web examples', say: 'Online search: the AI adds useful examples from the web, kept apart from the notes.' },
+    { name: 'Quiz', detail: 'questions + grading', say: 'Quiz: five questions from the notes; then it marks each answer right or wrong and explains.' },
+  ],
+};
+
+const studyFilesSlide: Chapter = {
+  label: 'Study Rescue in SmartBot',
+  eyebrow: 'Waiz / How it is built',
+  title: 'One button,<br /><span>one folder.</span>',
+  description: 'Study Rescue opens from the Study Rescue button on the chat page. It runs on the same Flask server, with its own folder and its own database.',
+  visual: 'The files in Waiz_Daniel/.',
+  accent: '#1f7a8c',
+  picture: studyFilesPicture,
+  body: '<div class="callout-line">app.py switches it on with one line: app.register_blueprint(study_rescue_bp).</div>',
+  pipeline: [],
+};
+
 const techChapters: Chapter[] = [
   {
     label: 'Meet SmartBot',
@@ -395,7 +444,7 @@ const techChapters: Chapter[] = [
     scene: 'chunk',
     body: `
       <div class="fact-list"><div><span>01</span><p><strong>Chunk each page</strong><small>About 800 characters per chunk, with 150 characters of overlap; cuts prefer sentence or word boundaries.</small></p></div><div><span>02</span><p><strong>Embed the chunks</strong><small><code>all-MiniLM-L6-v2</code> converts each text chunk into a vector of numbers representing meaning.</small></p></div><div><span>03</span><p><strong>Persist searchable records</strong><small>ChromaDB stores text, vectors, and filename/page metadata in persistent <code>pdf_documents</code>; IDs use the PDF SHA-256 hash and chunk index.</small></p></div></div>
-      <div class="callout-line">The ChromaDB HNSW index uses cosine distance. Re-uploading the same filename replaces its previous chunks.</div>`,
+      <div class="callout-line">The ChromaDB HNSW index uses cosine distance. Each upload replaces the previous PDF.</div>`,
     pipeline: [
       { name: 'Page text', detail: 'Whitespace normalized', say: 'Each page’s text is cleaned: line breaks and extra spaces are removed.' },
       { name: 'Chunker · chroma_pdf.py', detail: '~800 chars · 150-char overlap', say: 'The text is cut into ~800-character chunks. Neighbours share 150 characters, so no sentence is lost at a cut.' },
@@ -507,7 +556,8 @@ const chapters: Chapter[] = [
   welcomeSlide, todaySlide, problemSlide, ragIdeaSlide, librarianSlide,
   piecesSlide, meaningSlide, honestSlide, exampleSlide,
   sttIdeaSlide, sttSlide, sttPartsSlide,
-  ttsIdeaSlide, ttsStepsSlide, ttsSlide, ttsFeaturesSlide, thanksSlide,
+  ttsIdeaSlide, ttsStepsSlide, ttsSlide, ttsFeaturesSlide,
+  studyIdeaSlide, studyAiSlide, studyFilesSlide, thanksSlide,
 ];
 
 // Technical slides we took out to keep the talk simple.
@@ -517,7 +567,7 @@ export const extraSlides: Chapter[] = [
   retrieve, codeSlide, generate, memory, voiceSlide, boundaries,
 ];
 
-const team = ['Kamran', 'Roshni', 'Emman Sayeed'];
+const team = ['Kamran', 'Roshni', 'Emman Sayeed', 'Waiz Daniel'];
 
 const app = document.querySelector<HTMLDivElement>('#app');
 

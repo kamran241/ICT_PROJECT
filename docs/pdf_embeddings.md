@@ -66,10 +66,10 @@ For each chunk, it stores:
 - Metadata containing the source PDF filename and page number.
 - An ID made from the PDF's SHA-256 content hash and the chunk's index.
 
-The collection uses `upsert`, so processing the same PDF content again updates
-records with the same IDs instead of creating duplicate chunk IDs. The
-database directory is `./chroma_db`, relative to the directory from which the
-Flask application is started.
+Before saving, `process_pdf()` deletes every chunk already in the collection,
+so the database only ever holds the most recently uploaded PDF. A PDF with no
+extractable text is rejected before anything is deleted. The database
+directory is `chroma_db` in the project folder.
 
 ## Run the API
 

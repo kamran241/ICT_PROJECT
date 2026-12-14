@@ -315,10 +315,11 @@ export const ttsPicture = `
 
 /** Welcome slide: who we are and which part each of us built. */
 export const welcomePicture = `
-<div class="pic pic-team">
+<div class="pic pic-team pic-team-2">
   <div class="role pop" style="--d:0"><b>Kamran</b><small>The brain: reading PDFs, ChromaDB search and the AI answers (RAG)</small></div>
   <div class="role pop" style="--d:1"><b>Roshni</b><small>The ears: speech-to-text, so you can ask by talking</small></div>
   <div class="role pop" style="--d:2"><b>Emman Sayeed</b><small>The voice: text-to-speech, so SmartBot reads answers aloud</small></div>
+  <div class="role pop" style="--d:3"><b>Waiz Daniel</b><small>The planner: Study Rescue, a study plan and an AI tutor for your notes</small></div>
 </div>`;
 
 /* ------------------------------------------------------------------
@@ -372,4 +373,15 @@ export const ttsFeaturesPicture = `
   <div class="role pop" style="--d:3"><b>Audio download</b><small>Save the speech as an audio file</small><span class="tag no">Not yet: we only play it</span></div>
   <div class="role pop" style="--d:4"><b>Natural speech</b><small>AI voices that sound more natural</small><span class="tag no">Not yet: built-in voice</span></div>
   <div class="role pop" style="--d:5"><b>Speed control</b><small>Adjust how fast it speaks</small><span class="tag part">Partly: fixed at 175 in code</span></div>
+</div>`;
+
+/** Waiz's Study Rescue: the files in the Waiz_Daniel folder and what each one does. */
+export const studyFilesPicture = `
+<div class="pic pic-team">
+  <div class="role pop" style="--d:0"><b>Web routes</b><small>routes.py: the addresses under /study-rescue/ for the page, files, topics and AI</small></div>
+  <div class="role pop" style="--d:1"><b>Planner</b><small>planner.py: scores every topic and builds the day-by-day plan</small></div>
+  <div class="role pop" style="--d:2"><b>AI tutor</b><small>ai_tutor.py: teach, online search and quiz, using Groq or OpenAI</small></div>
+  <div class="role pop" style="--d:3"><b>Database</b><small>database.py: its own SQLite file, study_rescue.db</small></div>
+  <div class="role pop" style="--d:4"><b>The page</b><small>study_rescue.html, .js and .css: what the student sees and clicks</small></div>
+  <div class="role pop" style="--d:5"><b>Tests</b><small>test_study_rescue.py: 21 automatic checks</small></div>
 </div>`;

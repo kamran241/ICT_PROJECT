@@ -28,7 +28,9 @@ export type SceneName =
   | 'sttParts'
   | 'tts'
   | 'ttsIdea'
-  | 'ttsSteps';
+  | 'ttsSteps'
+  | 'studyPlan'
+  | 'studyTutor';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -1400,6 +1402,171 @@ function ttsScene(accent: string): SceneHandle {
   };
 }
 
+/** Study Rescue plan: add topics → score each one → share the week's hours out as days. */
+function studyPlanScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  // score = importance × 2 + difficulty × 1.5 (planner.py); hours = 10 a week shared by score.
+  const topics = [
+    { name: 'History', imp: 2, diff: 2, score: 7, hours: '1.5 h', color: '#8a8299' },
+    { name: 'Databases', imp: 5, diff: 4, score: 16, hours: '3.4 h', color: RED },
+    { name: 'Algebra', imp: 4, diff: 2, score: 11, hours: '2.3 h', color: '#c9971f' },
+    { name: 'Networks', imp: 3, diff: 5, score: 13.5, hours: '2.8 h', color: '#d9733f' },
+  ];
+  const rank = [3, 0, 2, 1]; // place after sorting: Databases, Networks, Algebra, History
+  const rowY = [0.95, 0.35, -0.25, -0.85];
+  const cardX = -1.85;
+  const dayX = 1.45;
+
+  const formula = add(group, label('score = importance × 2 + difficulty × 1.5', { size: 0.13, bold: true, color: accent }), v(0, 1.62));
+  const week = add(group, label('10 hours this week', { size: 0.13, bg: accent, bold: true }), v(dayX + 0.2, 1.62));
+
+  const cards = topics.map((tp) => {
+    const card = add(group, new THREE.Group());
+    add(card, box(1.15, 0.36, 0.05, new THREE.Color(tp.color).lerp(new THREE.Color('#ffffff'), 0.65), 0.97));
+    add(card, box(0.06, 0.36, 0.06, tp.color), v(-0.545, 0, 0.01));
+    add(card, label(tp.name, { size: 0.12, bold: true }), v(-0.05, 0.06, 0.05));
+    add(card, label(`importance ${tp.imp} · difficulty ${tp.diff}`, { size: 0.075, color: '#5b5266' }), v(-0.02, -0.09, 0.05));
+    return card;
+  });
+  const bars = topics.map((tp) => add(group, box(1, 0.16, 0.06, tp.color)));
+  const scores = topics.map((tp) => add(group, label(String(tp.score), { size: 0.12, bold: true })));
+  const days = rowY.map((y, i) => {
+    const day = add(group, frame(1.9, 0.46, accent, 0.05), v(dayX + 0.2, y));
+    add(day, label(`Day ${i + 1}`, { size: 0.1, bold: true, color: accent }), v(-0.72, 0, 0.05));
+    return day;
+  });
+  const hours = topics.map((tp) => add(group, label(tp.hours, { size: 0.11, bg: GREEN, bold: true })));
+  const captions = [
+    'Step 1: the student adds topics, with importance and difficulty',
+    'Step 2: every topic gets a priority score, and the list is sorted',
+    'Step 3: the hours are shared out by score, one topic per day',
+  ].map((c) => add(group, label(c, { size: 0.15, bold: true }), v(0, -1.6)));
+
+  return {
+    group,
+    update(u, t) {
+      const sort = seg(u, 1.55, 1.95);
+      const move = seg(u, 2.25, 2.75);
+      topics.forEach((tp, i) => {
+        // Step 1: cards drop in one after another, in the order they were typed.
+        const show = seg(u, i * 0.18, i * 0.18 + 0.3);
+        const y = lerp(rowY[i], rowY[rank[i]], sort);
+        const home = v(cardX, y + (1 - show) * 0.4);
+        cards[i].position.copy(mix(home, v(dayX + 0.35, rowY[rank[i]], 0.02), move));
+        cards[i].rotation.y = Math.sin(t * 0.7 + i) * 0.08 * (1 - move);
+        fade(cards[i], show);
+
+        // Step 2: a bar grows with the score; then the rows swap into sorted order.
+        const grow = seg(u, 1.0 + i * 0.08, 1.4 + i * 0.08) * (1 - seg(u, 2.0, 2.25));
+        const len = (tp.score / 16) * 1.55 * Math.max(grow, 0.001);
+        bars[i].scale.x = len;
+        bars[i].position.set(-1.2 + len / 2, y, 0);
+        fade(bars[i], grow);
+        scores[i].position.set(-1.05 + len, y, 0.05);
+        fade(scores[i], grow);
+
+        // Step 3: each card moves into its day and gets its hours.
+        fade(hours[i], seg(u, 2.6 + rank[i] * 0.08, 2.8 + rank[i] * 0.08));
+        hours[i].position.set(dayX + 1.0, rowY[rank[i]], 0.08);
+      });
+      fade(formula, seg(u, 1.0, 1.2) * (1 - seg(u, 2.0, 2.2)));
+      days.forEach((d) => fade(d, seg(u, 2.0, 2.3)));
+      fade(week, seg(u, 2.0, 2.3));
+      captions.forEach((c, i) => fade(c, seg(u, i, i + 0.2) * (i < 2 ? 1 - seg(u, i + 0.9, i + 1) : 1)));
+    },
+  };
+}
+
+/** Study AI: upload notes → the AI reads them → teach, online search, or a graded quiz. */
+function studyTutorScene(accent: string): SceneHandle {
+  const group = new THREE.Group();
+  const coreAt = v(-0.15, 0.15);
+  const outAt = [v(1.75, 1.05), v(1.75, 0.05), v(1.75, -0.95)];
+
+  // The notes: a PDF, a photo of handwritten notes and a text file.
+  const notes = [
+    { name: 'PDF', y: 0.85 },
+    { name: 'photo', y: 0.15 },
+    { name: 'notes.txt', y: -0.55 },
+  ].map((n, i) => {
+    const g = add(group, new THREE.Group(), v(-2.2, n.y));
+    if (i === 1) {
+      add(g, box(0.5, 0.4, 0.04, '#ffffff', 0.97));
+      add(g, box(0.4, 0.3, 0.05, '#7fb3d5'), v(0, 0, 0.01));
+      add(g, orb('#f5c542', 0.05, 0.6), v(0.1, 0.07, 0.05));
+    } else add(g, paper(0.42, 0.52, 4));
+    add(g, label(n.name, { size: 0.11, bold: true }), v(0.55, 0, 0.05));
+    return g;
+  });
+  const core = add(group, llmCore(accent, 0.42), coreAt);
+  const coreLabel = add(group, label('Study AI', { size: 0.14, bold: true, color: accent }), coreAt.clone().add(v(0, -0.68)));
+  const flyers = [0, 1, 2].map(() => add(group, orb(GREEN, 0.06, 1.2)));
+
+  const modes = ['Teach & analyse', 'Online search', 'Quiz from notes'].map((m, i) =>
+    add(group, label(m, { size: 0.12, bg: accent, bold: true }), outAt[i].clone().add(v(0, 0.3))),
+  );
+  const links = outAt.map((o) => {
+    const link = add(group, beam(accent, 0.012, 0.6)) as THREE.Mesh;
+    setBeam(link, coreAt.clone().add(v(0.45, 0)), o.clone().add(v(-0.75, 0)));
+    return link;
+  });
+
+  // Teach: a short summary card.
+  const teach = add(group, new THREE.Group(), outAt[0].clone().add(v(0, -0.08)));
+  add(teach, box(1.45, 0.32, 0.04, '#fffaf0', 0.97));
+  add(teach, label('key points + simple explanation', { size: 0.085 }), v(0, 0, 0.05));
+  // Online search: a spinning globe.
+  const globe = add(group, new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial({ color: '#2f7fc1', wireframe: true, transparent: true })), outAt[1].clone().add(v(-0.35, -0.08)));
+  const web = add(group, label('+ examples from the web', { size: 0.085 }), outAt[1].clone().add(v(0.35, -0.08)));
+  // Quiz: five questions, then marked right or wrong.
+  const marks = [true, true, false, true, true];
+  const qs = marks.map((_, i) => add(group, label(`Q${i + 1}`, { size: 0.09, bold: true, bg: '#6b6478' }), outAt[2].clone().add(v(-0.62 + i * 0.31, -0.08))));
+  const ticks = marks.map((ok, i) => add(group, label(ok ? '✓' : '✗', { size: 0.13, bold: true, color: ok ? GREEN : RED }), outAt[2].clone().add(v(-0.62 + i * 0.31, -0.35))));
+  const score = add(group, label('4 / 5', { size: 0.11, bg: GREEN, bold: true }), outAt[2].clone().add(v(0.95, -0.35)));
+
+  const captions = [
+    'Step 1: upload notes: PDF, photos or text files',
+    'Teach: the AI explains and summarises your notes',
+    'Online search: it adds useful examples from the web',
+    'Quiz: five questions from your notes, then it grades your answers',
+  ].map((c) => add(group, label(c, { size: 0.15, bold: true }), v(0, -1.75)));
+
+  return {
+    group,
+    update(u, t) {
+      core.rotation.set(t * 0.3, t * 0.5, 0);
+      fade(coreLabel, lerp(0.35, 1, seg(u, 0.6, 0.9)));
+      // Step 1: notes appear, then glowing dots carry them into the AI.
+      notes.forEach((n, i) => {
+        fade(n, seg(u, i * 0.12, i * 0.12 + 0.3));
+        n.rotation.y = Math.sin(t * 0.6 + i) * 0.15;
+      });
+      flyers.forEach((f, i) => {
+        const k = (t * 0.5 + i / 3) % 1;
+        f.position.copy(mix(notes[i].position.clone().add(v(0.3, 0)), coreAt, k));
+        fade(f, seg(u, 0.4, 0.6) * Math.sin(k * Math.PI) * (1 - seg(u, 1.0, 1.2)));
+      });
+
+      // Steps 2-4: one mode lights up at a time; earlier ones stay a little faded.
+      modes.forEach((m, i) => {
+        const on = seg(u, i + 1, i + 1.25);
+        const now = on * (1 - seg(u, i + 2, i + 2.2));
+        fade(m, lerp(0.3, 1, on));
+        resize(m, 1 + 0.12 * now);
+        fade(links[i], lerp(0.1, 0.7, now));
+      });
+      fade(teach, seg(u, 1.2, 1.5));
+      fade(globe, seg(u, 2.2, 2.5));
+      fade(web, seg(u, 2.3, 2.6));
+      globe.rotation.y = t * 0.8;
+      qs.forEach((q, i) => fade(q, seg(u, 3.1 + i * 0.06, 3.3 + i * 0.06)));
+      ticks.forEach((tk, i) => fade(tk, seg(u, 3.5 + i * 0.06, 3.7 + i * 0.06)));
+      fade(score, seg(u, 3.85, 4.0));
+      captions.forEach((c, i) => fade(c, seg(u, i, i + 0.2) * (i < 3 ? 1 - seg(u, i + 0.9, i + 1) : 1)));
+    },
+  };
+}
+
 const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   overview: overviewScene,
   upload: uploadScene,
@@ -1417,6 +1584,8 @@ const builders: Record<SceneName, (accent: string) => SceneHandle> = {
   tts: ttsScene,
   ttsIdea: ttsIdeaScene,
   ttsSteps: ttsStepsScene,
+  studyPlan: studyPlanScene,
+  studyTutor: studyTutorScene,
 };
 
 export function buildScene(name: SceneName, accent: string): SceneHandle {

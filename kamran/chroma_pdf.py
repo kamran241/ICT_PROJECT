@@ -87,7 +87,7 @@ def generate_embeddings(chunks):
 
 
 def process_pdf(pdf_path):
-    """Index one PDF. Re-uploading a file with the same name replaces its old chunks."""
+    """Index one PDF. The old PDF is removed first, so the database only ever holds the newest upload."""
     chunks, pages = [], []  # Two lists side by side: each chunk and the page it came from.
     for page in extract_pdf_text(pdf_path):  # For every page that has text...
         for chunk in split_text_into_chunks(page["text"]):  # ...cut it into pieces...
@@ -99,8 +99,11 @@ def process_pdf(pdf_path):
     file_name = Path(pdf_path).name  # Just the file name, for example "notes.pdf".
     # A fingerprint of the file's bytes. The same file always gives the same fingerprint.
     file_hash = hashlib.sha256(Path(pdf_path).read_bytes()).hexdigest()
-    # Delete old chunks of a file with the same name, so re-uploading does not create duplicates.
-    collection.delete(where={"source": file_name})
+    # Empty the database: delete every old chunk, so only this new PDF is kept.
+    # This happens only after the new PDF passed the check above, so a bad file never wipes the old one.
+    old_ids = collection.get(include=[])["ids"]  # The ids of all chunks saved so far (no text, just ids).
+    if old_ids:  # Nothing to delete the very first time.
+        collection.delete(ids=old_ids)
     # Save everything in ChromaDB. "upsert" = insert, or update if the id already exists.
     collection.upsert(
         ids=[f"{file_hash}_{i}" for i in range(len(chunks))],  # Unique id per chunk: fingerprint_0, _1, ...

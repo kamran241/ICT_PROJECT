@@ -36,8 +36,8 @@ app.register_blueprint(study_rescue_bp)
 chat_db.init_db()  # Make sure the chat tables exist before the first request.
 
 
-def read_json(text_field, default_top_k):
-    """Validate a JSON body with a non-empty text field and optional top_k. Returns (data, error_response)."""
+def read_json(text_field):
+    """Validate a JSON body with a non-empty text field. Returns (data, error_response)."""
     # Read the JSON the browser sent. silent=True: return None instead of crashing if it is not JSON.
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):  # It must be a JSON object like {"question": "..."}.
@@ -45,12 +45,8 @@ def read_json(text_field, default_top_k):
     text = payload.get(text_field)  # For example the "question" field.
     if not isinstance(text, str) or not text.strip():  # It must be text, and not empty.
         return None, (jsonify(error=f"A non-empty string '{text_field}' is required."), 400)
-    top_k = payload.get("top_k", default_top_k)  # How many PDF pieces to find (optional).
-    # top_k must be a whole number of at least 1. (True/False count as numbers in Python, so we block them.)
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
-        return None, (jsonify(error="'top_k' must be a positive integer."), 400)
     # All good: return the cleaned data and "no error".
-    return {"text": text.strip(), "top_k": top_k, "chat_id": payload.get("chat_id")}, None
+    return {"text": text.strip(), "chat_id": payload.get("chat_id")}, None
 
 
 @app.route("/")  # When the browser opens the main address...
@@ -123,17 +119,17 @@ def tts():
 # Search only (no AI answer): returns the closest PDF pieces. Useful for testing RAG step 3.
 @app.route("/api/search/", methods=["POST"])
 def search_chunks():
-    data, error = read_json("query", 3)  # Expect {"query": "..."}; find 3 pieces by default.
+    data, error = read_json("query")  # Expect {"query": "..."}.
     if error:
         return error
-    results = retrieve_top_k(data["text"], data["top_k"])  # RAG step 3: find (kamran/reterivial.py).
+    results = retrieve_top_k(data["text"], 3)  # RAG step 3: find the 3 closest pieces (kamran/reterivial.py).
     return jsonify(query=data["text"], count=len(results), results=results), 200
 
 
 # Ask a question: the main RAG route (find the pieces, then let the AI answer).
 @app.route("/api/chat/", methods=["POST"])
 def chat():
-    data, error = read_json("question", 5)  # Expect {"question": "..."}; find 5 pieces by default.
+    data, error = read_json("question")  # Expect {"question": "..."}.
     if error:
         return error
     question, chat_id = data["text"], data["chat_id"]  # chat_id is None for a brand-new chat.
@@ -145,8 +141,8 @@ def chat():
     history = chat_db.get_messages(chat_id) if chat_id else []
     # Follow-ups like "explain more" have no keywords, so search with the previous question too.
     previous = [m["content"] for m in history if m["role"] == "user"]  # All earlier questions.
-    # RAG step 3: find the closest PDF pieces (kamran/reterivial.py).
-    results = retrieve_top_k(f"{previous[-1]} {question}" if previous else question, data["top_k"])
+    # RAG step 3: find the 5 closest PDF pieces (kamran/reterivial.py).
+    results = retrieve_top_k(f"{previous[-1]} {question}" if previous else question)
 
     try:
         # RAG step 4: the AI writes the answer from those pieces (kamran/llm.py).

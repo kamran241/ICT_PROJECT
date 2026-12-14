@@ -40,7 +40,6 @@ def init_db():
             CREATE TABLE IF NOT EXISTS chats (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,         -- 1, 2, 3... given automatically
                 title TEXT NOT NULL,                          -- the first question, shown in the sidebar
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,    -- when the chat was made
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP     -- when the last message was added
             );
             -- Table 2: every question and answer.
@@ -49,8 +48,7 @@ def init_db():
                 chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,  -- which chat it belongs to
                 role TEXT NOT NULL,                           -- "user" (question) or "assistant" (answer)
                 content TEXT NOT NULL,                        -- the text of the message
-                sources TEXT DEFAULT '[]',                    -- the PDF pages used, saved as JSON text
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP     -- when the message was saved
+                sources TEXT DEFAULT '[]'                     -- the PDF pages used, saved as JSON text
             );
             """
         )

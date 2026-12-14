@@ -11,6 +11,21 @@ const questionBox = document.getElementById("question"); // the box where you ty
 
 let chatId = null; // null = new chat, not saved yet
 
+// Send data to the server and read its reply. Used by: ask a question, upload a PDF, the mic.
+// body = a FormData (a file) or a normal object (sent as JSON text).
+// Gives back { ok, data }: ok = true if it worked; data = the server's reply.
+async function post(url, body) {
+    const isFile = body instanceof FormData; // files are sent as they are; everything else as JSON
+    const response = await fetch(url, {
+        method: "POST", // we are sending data
+        headers: isFile ? {} : { "Content-Type": "application/json" }, // tell the server it is JSON
+        body: isFile ? body : JSON.stringify(body), // turn the object into JSON text
+    });
+    // Read the reply. If it is not valid JSON (for example the server crashed), use an error message.
+    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+    return { ok: response.ok, data: data };
+}
+
 // Add one message bubble to the screen
 // type = "user" (your question) or "bot" (the answer); sources = the PDF pages used.
 function addMessage(type, text, sources = []) {
@@ -172,16 +187,11 @@ document.getElementById("chat-form").onsubmit = async (event) => {
     const waiting = addMessage("bot waiting", "Thinking..."); // "waiting" = no Listen button
 
     // Send the question to the server. This runs RAG: find the pieces, then the AI answers.
-    const response = await fetch("/api/chat/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: question, chat_id: chatId }), // chat_id: which chat this belongs to
-    });
-    // Read the reply. If it is not valid JSON (for example the server crashed), use an error message.
-    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+    // chat_id tells the server which chat this question belongs to.
+    const { ok, data } = await post("/api/chat/", { question: question, chat_id: chatId });
     waiting.remove(); // remove the "Thinking..." bubble
 
-    if (!response.ok) { // the server reported a problem: show it in a red bubble
+    if (!ok) { // the server reported a problem: show it in a red bubble
         addMessage("bot error", data.error);
         return;
     }
@@ -204,10 +214,9 @@ pdfFile.onchange = async () => {
     uploadStatus.textContent = "Reading the PDF...";
 
     // Send the file. The server reads, cuts and saves it (RAG steps 1-2).
-    const response = await fetch("/api/pdf/", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+    const { ok, data } = await post("/api/pdf/", form);
     // Success: "notes.pdf is ready!"; failure: show the server's error message.
-    uploadStatus.textContent = response.ok ? `${data.filename} is ready!` : data.error;
+    uploadStatus.textContent = ok ? `${data.filename} is ready!` : data.error;
     pdfFile.value = ""; // clear the picker, so the same file can be chosen again
 };
 
@@ -253,11 +262,10 @@ async function sendRecording(recording) {
     const form = new FormData();
     form.append("audio", recording); // named "audio" (app.py reads this name)
     // The server turns the sound into words (app.py -> roshani_saeed/stt.py).
-    const response = await fetch("/api/stt/", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({ error: "Something went wrong." }));
+    const { ok, data } = await post("/api/stt/", form);
 
     questionBox.placeholder = "Ask a question about your PDF..."; // normal hint text again
-    if (response.ok) {
+    if (ok) {
         questionBox.value = data.text; // check the text, then press Send
         questionBox.focus(); // put the cursor in the box
     } else {

@@ -196,6 +196,8 @@ document.querySelector("#upload-form").addEventListener("submit", async (event) 
   }
 
   submitButton.disabled = true;
+  submitButton.classList.add("is-loading");
+  submitButton.textContent = "Uploading...";
   let latestUploadedId = null;
   try {
     for (const file of filesToUpload) {
@@ -212,6 +214,7 @@ document.querySelector("#upload-form").addEventListener("submit", async (event) 
       latestUploadedId = result.file.id;
     }
     input.value = "";
+    uploadHint.textContent = originalUploadHint;
     await loadFiles(latestUploadedId);
     showToast("Upload complete");
   } catch (error) {
@@ -219,7 +222,46 @@ document.querySelector("#upload-form").addEventListener("submit", async (event) 
     if (latestUploadedId) await loadFiles(latestUploadedId);
   } finally {
     submitButton.disabled = false;
+    submitButton.classList.remove("is-loading");
+    submitButton.textContent = "Upload files";
   }
+});
+
+const uploadForm = document.querySelector("#upload-form");
+const uploadInput = document.querySelector("#upload-input");
+const uploadHint = uploadForm.querySelector(".upload-hint");
+const originalUploadHint = uploadHint.textContent;
+
+uploadForm.addEventListener("dragenter", (event) => {
+  event.preventDefault();
+  uploadForm.classList.add("is-dragging");
+});
+
+uploadForm.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  uploadForm.classList.add("is-dragging");
+});
+
+uploadForm.addEventListener("dragleave", (event) => {
+  if (!uploadForm.contains(event.relatedTarget)) {
+    uploadForm.classList.remove("is-dragging");
+  }
+});
+
+uploadForm.addEventListener("drop", (event) => {
+  event.preventDefault();
+  uploadForm.classList.remove("is-dragging");
+  if (!event.dataTransfer || event.dataTransfer.files.length === 0) return;
+  uploadInput.files = event.dataTransfer.files;
+  const count = event.dataTransfer.files.length;
+  uploadHint.textContent = `${count} file${count === 1 ? "" : "s"} ready to upload.`;
+});
+
+uploadInput.addEventListener("change", () => {
+  const count = uploadInput.files.length;
+  uploadHint.textContent = count
+    ? `${count} file${count === 1 ? "" : "s"} selected. Drop more here or upload.`
+    : originalUploadHint;
 });
 
 document.querySelector("#files-list").addEventListener("change", (event) => {
@@ -255,6 +297,8 @@ document.querySelector("#generate-prep").addEventListener("click", async () => {
   }
   const button = document.querySelector("#generate-prep");
   button.disabled = true;
+  button.classList.add("is-loading");
+  button.textContent = "Preparing...";
   document.querySelector("#preparation-list").textContent = "Generating preparation items...";
   try {
     const data = await api("/api/preparation/generate", {
@@ -275,10 +319,12 @@ document.querySelector("#generate-prep").addEventListener("click", async () => {
     showToast(error.message);
   } finally {
     button.disabled = false;
+    button.classList.remove("is-loading");
+    button.textContent = "Generate / update for checked uploads";
   }
 });
 
-async function runStudyAI(mode, grading = false) {
+async function runStudyAI(mode, grading = false, actionButton = null) {
   const gradeButton = document.querySelector("#grade-quiz");
   const fileIds = [...document.querySelectorAll("[data-select-file]:checked")]
     .map((input) => Number(input.dataset.selectFile));
@@ -306,9 +352,14 @@ async function runStudyAI(mode, grading = false) {
   providerStatus.hidden = true;
   if (grading) {
     gradeButton.disabled = true;
+    gradeButton.classList.add("is-loading");
     gradeButton.textContent = "Grading...";
     showQuizGrade("Checking your answers against the selected notes...");
   } else {
+    if (actionButton) {
+      actionButton.disabled = true;
+      actionButton.classList.add("is-loading");
+    }
     answerBox.textContent = "Study AI is working...";
     if (mode === "quiz") {
       document.querySelector("#quiz-grade-result").hidden = true;
@@ -345,7 +396,12 @@ async function runStudyAI(mode, grading = false) {
     if (grading) showQuizGrade(`Could not grade your answers: ${error.message}`);
     else answerBox.textContent = error.message;
   } finally {
+    if (actionButton) {
+      actionButton.disabled = false;
+      actionButton.classList.remove("is-loading");
+    }
     if (grading) {
+      gradeButton.classList.remove("is-loading");
       gradeButton.textContent = "Grade my answers";
       gradeButton.disabled =
         !latestQuizContext || !document.querySelector("#quiz-answers").value.trim();
@@ -354,7 +410,7 @@ async function runStudyAI(mode, grading = false) {
 }
 
 document.querySelectorAll("[data-ai-mode]").forEach((button) => {
-  button.addEventListener("click", () => runStudyAI(button.dataset.aiMode));
+  button.addEventListener("click", () => runStudyAI(button.dataset.aiMode, false, button));
 });
 
 document.querySelector("#grade-quiz").addEventListener("click", () => runStudyAI("quiz", true));

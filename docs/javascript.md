@@ -194,6 +194,7 @@ micButton.onclick = async () => {
 
 - **First click:** `getUserMedia` asks "Allow microphone?". Then `MediaRecorder`, the browser's built-in recorder, starts recording, and the button turns red.
 - **Second click:** recording stops. The sound pieces are joined into one file (`Blob`) and passed to `sendRecording`.
+- While you speak, `showVoice` measures how loud the microphone is 10 times a second. It moves the red bars and shows a message, such as "I can hear you".
 - `sendRecording` sends the file to `/api/stt/` with `post`. On the server, `stt.py` (faster-whisper) turns it into text, and JavaScript puts the words in the question box.
 
 **Say this:** "The first click turns on the browser's recorder and the button turns red. The second click stops it, and JavaScript sends the recording to `/api/stt/`. Roshni's `stt.py` turns it into text, and the words appear in the question box."

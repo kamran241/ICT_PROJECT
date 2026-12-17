@@ -190,7 +190,7 @@ export const chunkDiagramPicture = `
       .join('<b>→</b>')}
   </div>
 
-  <p class="diagram-step svg-pop" style="--d:2.5">1 · Page 1 is cut into ~800-character chunks that share 150 characters</p>
+  <p class="diagram-step svg-pop" style="--d:2.5">1 · Page 1 is cut into 140-word chunks that share 25 words</p>
   <div class="page-text svg-pop" style="--d:2.5">
     <span class="c1">Business intelligence turns an organisation's data into insights… </span><span class="overlap">…supports planning and daily operations. </span><span class="c2">It gives every level of the business tools to spot trends… </span><span class="overlap">…and react quickly. </span><span class="c3">BI focuses on internal data and processes…</span>
   </div>
@@ -209,7 +209,7 @@ export const chunkDiagramPicture = `
       <tr><td>9f3a…_2</td><td>"…and react quickly. BI focuses…"</td><td>[−0.02, 0.22, 0.11, …]</td><td>Ch1_Intro_to_BI.pdf</td><td>1</td></tr>
     </tbody>
   </table>
-  <p class="diagram-foot">id = fingerprint of the PDF + chunk number · overlap keeps sentences from being cut in half</p>
+  <p class="diagram-foot">id = fingerprint of the PDF + chunk number · overlap keeps the meaning where the text is cut</p>
 </div>`;
 
 /** Tiny Python colouring for the code card: comments, strings, keywords, numbers. */

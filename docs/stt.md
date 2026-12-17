@@ -196,20 +196,44 @@ These steps run **when the recording stops** (after the second click):
 | `micButton.classList.add("recording");` | Adds the `recording` style, so the button turns **red**. |
 | `};` | End of the click steps. |
 
+### 3b-2. Showing that it can hear you
+
+While you speak, a line appears above the question box: five bars that move with your voice, a short message and a timer. The button shows **Stop**.
+
+The function `showVoice(microphone)` in `app.js` does this:
+
+| Step | What it does |
+|---|---|
+| `createAnalyser()` | Makes a "meter" that can look at the sound from the microphone. |
+| `setInterval(..., 100)` | Repeats the steps below 10 times a second. |
+| `getByteTimeDomainData(sound)` | Reads the latest bit of sound. Silence gives the number 128; louder sound is further from 128. |
+| `loudness` | Turns that into a number from 0 (silent) to 1 (very loud). |
+| `setProperty("--level", ...)` | Gives the number to the CSS, which makes the bars taller. |
+| `quiet` | Counts how long there has been no voice, to choose the message. |
+
+| Message | When |
+|---|---|
+| "I can hear you... click Stop when you finish" | A voice was heard in the last 1.5 seconds |
+| "Listening... please speak" | It is quiet |
+| "I cannot hear you. Speak louder or check your microphone" | It has been quiet for 5 seconds |
+| "Turning your voice into text..." | You clicked Stop, and the server is working |
+
+This only measures the **loudness**. The words are still found later by `stt.py` on the server.
+
 ### 3c. Sending the recording and showing the words
 
 ```js
 // Send the recording to the server and put the words in the question box
 async function sendRecording(recording) {
     questionBox.value = "";
-    questionBox.placeholder = "Listening to your recording...";
+    micText.textContent = "Turning your voice into text...";
 ```
 
 | Line | What it does |
 |---|---|
 | `async function sendRecording(recording) {` | A function (a recipe) called `sendRecording`. It receives the audio file as `recording`. |
 | `questionBox.value = "";` | Clears the question box. |
-| `questionBox.placeholder = "Listening to your recording...";` | Shows grey hint text in the box so you know something is happening. |
+| `micText.textContent = "Turning your voice into text...";` | Shows a message above the box so you know something is happening. |
 
 ```js
     const form = new FormData();
@@ -228,7 +252,7 @@ async function sendRecording(recording) {
 | `.catch(() => ({ error: "Something went wrong." }))` | If the reply cannot be read, use a simple error message instead of crashing. |
 
 ```js
-    questionBox.placeholder = "Ask a question about your PDF...";
+    micStatus.hidden = true;
     if (response.ok) {
         questionBox.value = data.text; // check the text, then press Send
         questionBox.focus();
@@ -240,7 +264,7 @@ async function sendRecording(recording) {
 
 | Line | What it does |
 |---|---|
-| `questionBox.placeholder = "Ask a question about your PDF...";` | Puts the normal hint text back. |
+| `micStatus.hidden = true;` | Hides the line above the box again. |
 | `if (response.ok) {` | Did the server say "all good"? |
 | `questionBox.value = data.text;` | Yes: put your spoken words into the question box. |
 | `questionBox.focus();` | Puts the typing cursor in the box, so you can fix a word right away. |

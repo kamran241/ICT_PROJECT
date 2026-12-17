@@ -35,11 +35,11 @@ The page numbers recorded in metadata start at 1.
 
 ### 2. Split the text into chunks
 
-`split_text_into_chunks()` splits each page's text into character-based chunks:
+`split_text_into_chunks()` splits each page's text into word-based chunks:
 
-- Chunk size: 500 characters.
-- Overlap: 50 characters.
-- The next chunk starts 450 characters after the previous chunk started.
+- Chunk size: 140 words.
+- Overlap: 25 words.
+- The next chunk starts 115 words after the previous chunk started.
 
 Keeping chunks relatively small allows each piece of text to be embedded and
 searched individually. The overlap helps retain context across chunk

@@ -400,7 +400,7 @@ function chunkScene(accent: string): SceneHandle {
   const overlaps = [0, 1, 2].map((i) =>
     add(group, box(0.1, 0.42, 0.08, INK, 0.85), v(-1.1 + i * 1.1, 1.0, 0.05)),
   );
-  const info = add(group, label('≈ 800 characters each · neighbours share 150 (dark = overlap)', { size: 0.12, color: '#5b5266' }), v(0, 0.62));
+  const info = add(group, label('140 words each · neighbours share 25 (dark = overlap)', { size: 0.12, color: '#5b5266' }), v(0, 0.62));
 
   const ringAt = v(0, -0.02);
   const ring = add(group, new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 12, 48), glow(accent, 1, 0.9)), ringAt);

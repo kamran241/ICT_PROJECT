@@ -52,7 +52,7 @@ ASK A QUESTION
 
 | Word | Simple meaning |
 |---|---|
-| **Chunk / piece** | A small part of the PDF text, about 800 letters long (a few sentences). |
+| **Chunk / piece** | A small part of the PDF text, 140 words long (a few sentences). |
 | **Embedding** | A list of 384 numbers that describes the *meaning* of a piece of text. Similar meanings get similar numbers. |
 | **Model** | An AI program that learned from lots of examples. We use two: MiniLM (text to numbers) and the Groq AI (writes answers). |
 | **ChromaDB** | The database that stores the pieces and their numbers, and finds pieces by meaning. |
@@ -103,18 +103,19 @@ collection = chromadb.PersistentClient(path=str(CHROMA_PATH)).get_or_create_coll
 ### `split_text_into_chunks(text)`: cut the text into pieces
 
 - **Gives it:** the text of one page.
-- **Gets back:** a list of pieces, each at most 800 letters.
+- **Gets back:** a list of pieces, each at most 140 words.
 
 **What it does:**
-1. Joins the broken PDF lines into normal sentences.
-2. Takes about 800 letters.
-3. Moves the cut back to the end of a sentence (or at least a word), so no word is cut in half.
-4. Starts the next piece **150 letters before** the last one ended. This **overlap** means a sentence at the edge is complete in at least one piece.
-5. Repeats until the page is finished.
+1. `text.split()` turns the page into a list of words. This also removes the broken PDF lines.
+2. Takes the first 140 words, joins them back into text, and saves them as one piece.
+3. Moves forward 115 words (140 - 25) and takes the next 140 words. So each piece starts with the **last 25 words** of the piece before it. This is the **overlap**.
+4. Repeats until the page is finished.
+
+A piece can end in the middle of a sentence, but never in the middle of a word. The overlap helps with sentences at the edge.
 
 **Why small pieces?** The AI can only read a limited amount of text at once, and small pieces make the search precise: we can send only the part that answers the question.
 
-**Say this:** "This function cuts the text into pieces of about 800 letters. It always cuts at the end of a sentence or word, and neighbouring pieces overlap a little, so no sentence is lost at the edge."
+**Say this:** "This function turns the text into a list of words and cuts it into pieces of 140 words. Each piece shares 25 words with the next one, so we do not lose the meaning where we cut."
 
 ---
 
@@ -296,7 +297,7 @@ Deleting a chat automatically deletes its messages (`ON DELETE CASCADE`).
 > "The AI can only read a limited amount of text at once, and small pieces make the search precise. We send only the 5 pieces that match the question."
 
 **Why do the pieces overlap?**
-> "So a sentence that falls on the edge between two pieces is still complete in one of them."
+> "A cut can fall in the middle of a sentence. Because 25 words are repeated, the next piece still has the words just before the cut, so the meaning is not lost."
 
 **What is an embedding?**
 > "A list of 384 numbers that describes the meaning of a text. Texts with a similar meaning get similar numbers, so we can search by meaning, not just by exact words."

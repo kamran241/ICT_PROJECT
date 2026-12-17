@@ -181,6 +181,7 @@ body {
 }
 .ask-box input {
     flex: 1;
+    min-width: 0; /* lets the box get narrower on a phone */
     padding: 10px 14px;
     border: 1px solid #ccc;
     border-radius: var(--corner);
@@ -210,6 +211,37 @@ body {
 .mic.recording {
     background: #dc2626;
 }
+
+/* The line above the question box while you speak */
+.mic-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    background: #fef2f2;
+    border-top: 1px solid #fecaca;
+    font-weight: bold;
+}
+.mic-status[hidden] {
+    display: none;
+}
+/* Five bars. app.js sets --level from 0 (silent) to 1 (loud), and the bars grow with it */
+.bars {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+}
+.bars i {
+    width: 5px;
+    height: calc(5px + var(--level, 0) * var(--size));
+    border-radius: 3px;
+    background: #dc2626;
+    transition: height 0.1s;
+}
+.bars i:nth-child(1), .bars i:nth-child(5) { --size: 10px; }
+.bars i:nth-child(2), .bars i:nth-child(4) { --size: 18px; }
+.bars i:nth-child(3) { --size: 27px; }
 
 /* ---------- Phones: stack the panels ---------- */
 @media (max-width: 700px) {

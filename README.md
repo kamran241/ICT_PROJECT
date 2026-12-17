@@ -70,7 +70,7 @@ Browser
 3. The chunks and the last 6 messages of the chat go to Groq, which answers with page citations or says the answer is not in the PDFs.
 4. The question and answer (with its sources) are saved in `database/chats.db`; the chat appears in the left sidebar.
 
-PDFs are split into ~800-character chunks that end at a sentence or word, with 150 characters of overlap. Re-uploading a PDF with the same name replaces its old chunks.
+PDFs are split into 140-word chunks, with 25 words of overlap. Each upload replaces the previous PDF.
 
 The original PDF upload is stored temporarily while indexing. ChromaDB keeps the indexed chunks, vectors, and source/page metadata in its persistent database directory. Chat sends the question and retrieved text passages to Groq; the API key is read from `.env` on the server.
 

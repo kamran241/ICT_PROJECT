@@ -443,11 +443,11 @@ const techChapters: Chapter[] = [
     accent: '#d9733f',
     scene: 'chunk',
     body: `
-      <div class="fact-list"><div><span>01</span><p><strong>Chunk each page</strong><small>About 800 characters per chunk, with 150 characters of overlap; cuts prefer sentence or word boundaries.</small></p></div><div><span>02</span><p><strong>Embed the chunks</strong><small><code>all-MiniLM-L6-v2</code> converts each text chunk into a vector of numbers representing meaning.</small></p></div><div><span>03</span><p><strong>Persist searchable records</strong><small>ChromaDB stores text, vectors, and filename/page metadata in persistent <code>pdf_documents</code>; IDs use the PDF SHA-256 hash and chunk index.</small></p></div></div>
+      <div class="fact-list"><div><span>01</span><p><strong>Chunk each page</strong><small>140 words per chunk, with 25 words of overlap; words are never cut in half.</small></p></div><div><span>02</span><p><strong>Embed the chunks</strong><small><code>all-MiniLM-L6-v2</code> converts each text chunk into a vector of numbers representing meaning.</small></p></div><div><span>03</span><p><strong>Persist searchable records</strong><small>ChromaDB stores text, vectors, and filename/page metadata in persistent <code>pdf_documents</code>; IDs use the PDF SHA-256 hash and chunk index.</small></p></div></div>
       <div class="callout-line">The ChromaDB HNSW index uses cosine distance. Each upload replaces the previous PDF.</div>`,
     pipeline: [
       { name: 'Page text', detail: 'Whitespace normalized', say: 'Each page’s text is cleaned: line breaks and extra spaces are removed.' },
-      { name: 'Chunker · chroma_pdf.py', detail: '~800 chars · 150-char overlap', say: 'The text is cut into ~800-character chunks. Neighbours share 150 characters, so no sentence is lost at a cut.' },
+      { name: 'Chunker · chroma_pdf.py', detail: '140 words · 25-word overlap', say: 'The text is cut into chunks of 140 words. Neighbours share 25 words, so the meaning is not lost at a cut.' },
       { name: 'all-MiniLM-L6-v2', detail: 'One embedding per chunk', say: 'The MiniLM model turns every chunk into 384 numbers that describe its meaning.' },
       { name: 'ChromaDB', detail: 'HNSW · cosine · source/page', say: 'ChromaDB stores each chunk’s text, its 384 numbers and its page number.' },
     ],

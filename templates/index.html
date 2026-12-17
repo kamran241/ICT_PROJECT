@@ -55,6 +55,14 @@
     <!-- all the question and answer bubbles appear here (app.js: addMessage) -->
     <div id="messages"></div>
 
+    <!-- Shown only while you speak: bars that move with your voice, and a short message.
+         "hidden" keeps it invisible until app.js shows it -->
+    <div id="mic-status" class="mic-status" hidden>
+        <span class="bars"><i></i><i></i><i></i><i></i><i></i></span> <!-- the five moving bars -->
+        <span id="mic-text" role="status"></span> <!-- for example "I can hear you" -->
+        <span id="mic-time"></span> <!-- how many seconds you have been recording -->
+    </div>
+
     <!-- The question box at the bottom. Pressing Send or Enter "submits" the form,
          and app.js sends the question to the server (/api/chat/) -->
     <form id="chat-form" class="ask-box">

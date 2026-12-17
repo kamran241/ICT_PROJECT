@@ -94,7 +94,7 @@ For every piece, ChromaDB stores four things:
 | Stored | Example |
 |---|---|
 | id | `3f9a..._0`: the file's SHA-256 fingerprint plus the piece number |
-| text | "Business intelligence is the practice of..." (about 800 letters) |
+| text | "Business intelligence is the practice of..." (up to 140 words) |
 | embedding | 384 numbers that describe the meaning |
 | metadata | `{"source": "notes.pdf", "page": 1}` |
 
@@ -118,42 +118,42 @@ For every piece, ChromaDB stores four things:
 | Function | Line | In simple words |
 |---|---|---|
 | `extract_pdf_text` | 33 | PyMuPDF reads the text page by page |
-| `split_text_into_chunks` | 45 | Cuts the text into pieces of about 800 characters with a 150 overlap, ending at a sentence or word |
-| `_model` | 76-80 | Loads `all-MiniLM-L6-v2` once; `@lru_cache` remembers it |
-| `generate_embeddings` | 83 | Text becomes 384 numbers that describe its meaning |
-| `process_pdf` | 89 | Main function: read, cut, delete old pieces (line 104), then `upsert` (line 108) |
+| `split_text_into_chunks` | 50 | Cuts the text into pieces of 140 words; each piece shares 25 words with the next one |
+| `_model` | 63-67 | Loads `all-MiniLM-L6-v2` once; `@lru_cache` remembers it |
+| `generate_embeddings` | 70 | Text becomes 384 numbers that describe its meaning |
+| `process_pdf` | 76 | Main function: read, cut, delete old pieces (line 93), then `upsert` (line 95) |
 
-**Why overlap?** So a sentence cut in half at a piece's edge is still complete in the next piece.
+**Why overlap?** A cut can fall in the middle of a sentence. Repeating 25 words gives the next piece the words just before the cut, so the meaning is not lost.
 
 ### reterivial.py: finding the right pieces
 
-- Line 17, `MAX_DISTANCE = 0.85`: pieces further than this are thrown away, because they're not related.
-- Line 22, `retrieve_top_k(question, top_k=5)` works in four steps:
+- Line 15, `MAX_DISTANCE = 0.85`: pieces further than this are thrown away, because they're not related.
+- Line 19, `retrieve_top_k(question, top_k=5)` works in four steps:
 
-1. If the database is empty, it returns nothing (line 26).
+1. If the database is empty, it returns nothing (line 24).
 2. It turns the question into numbers **with the same model** as the pieces.
-3. `collection.query` finds the closest ones (line 34).
-4. It keeps only those within 0.85 (line 51).
+3. `collection.query` finds the closest ones (line 30).
+4. It keeps only those within 0.85 (line 44).
 
 **Distance:** 0 means the same meaning, and bigger means more different.
 
 ### llm.py: writing the answer
 
-- Line 26, `SYSTEM_PROMPT`: the AI's rules. Answer only from the PDF, say "not found" if the answer isn't there, and mention the page.
-- Line 35, `HISTORY_LIMIT = 6`: only the last 6 messages are sent, so the AI remembers the chat but requests stay small.
-- Line 40, `generate_answer` builds the message list in three parts:
-  - the system rules (line 58);
-  - the old messages (line 60);
-  - the question together with the PDF pieces (line 64).
-- Line 72 sets the model, `openai/gpt-oss-120b` on **Groq**.
-- Line 74 sets `temperature=0.2`: low means fact-like and less creative.
-- Two errors (lines 16 and 21): no API key returns **503**, and Groq failing returns **502**.
+- Line 25, `SYSTEM_PROMPT`: the AI's rules. Answer only from the PDF, say "not found" if the answer isn't there, and mention the page.
+- Line 34, `HISTORY_LIMIT = 6`: only the last 6 messages are sent, so the AI remembers the chat but requests stay small.
+- Line 39, `generate_answer` builds the message list in three parts:
+  - the system rules (line 56);
+  - the old messages (line 58);
+  - the question together with the PDF pieces (line 61).
+- Line 69 sets the model, `openai/gpt-oss-120b` on **Groq**.
+- Line 71 sets `temperature=0.2`: low means fact-like and less creative.
+- Two errors (lines 15 and 20): no API key returns **503**, and Groq failing returns **502**.
 
 ## 5. What to study, in order
 
 1. **RAG in one sentence**, plus why it's used: the AI answers from your PDF, not from memory, so it doesn't make things up.
 2. **Embeddings and cosine distance**: meaning as numbers; close numbers means close meaning.
-3. **Chunking**: why 800 characters, and why the overlap.
+3. **Chunking**: why 140 words, and why the overlap. The model reads about 256 small word parts at a time, and 140 normal words fit inside that.
 4. **Two databases**: ChromaDB for meaning search, SQLite for chat history.
 5. **The request flow** in `chat()`, `app.py:130-170`: check the input, load the history, find the pieces, get the AI answer, save.
 6. **The "session" is only `chat_id`**, and the shared-users limitation.
@@ -163,12 +163,12 @@ For every piece, ChromaDB stores four things:
 
 | She asks | Where | Change |
 |---|---|---|
-| "Use fewer or more PDF pieces" | `reterivial.py:22` | `top_k: int = 5` to `3` |
-| "Make it stricter or looser" | `reterivial.py:17` | `0.85` to `0.6` (stricter) |
-| "Smaller chunks" | `chroma_pdf.py:45` | `chunk_size=800` to `500` (then upload the PDF again) |
-| "Answer in Urdu / bullet points / shorter" | `llm.py:26` | Add a rule line inside `SYSTEM_PROMPT`, e.g. `- Always answer in Urdu.` |
-| "More creative answers" | `llm.py:74` | `0.2` to `0.8` |
-| "Remember more of the chat" | `llm.py:35` | `6` to `10` |
+| "Use fewer or more PDF pieces" | `reterivial.py:19` | `top_k=5` to `top_k=3` |
+| "Make it stricter or looser" | `reterivial.py:15` | `0.85` to `0.6` (stricter) |
+| "Smaller chunks" | `chroma_pdf.py:50` | `chunk_size=140` to `100` (then upload the PDF again) |
+| "Answer in Urdu / bullet points / shorter" | `llm.py:25` | Add a rule line inside `SYSTEM_PROMPT`, e.g. `- Always answer in Urdu.` |
+| "More creative answers" | `llm.py:71` | `0.2` to `0.8` |
+| "Remember more of the chat" | `llm.py:34` | `6` to `10` |
 | "Shorter chat titles" | `chat_db.py:60` | `[:60]` to `[:30]` |
 | "Run on another port" | `app.py:196` | `app.run(port=8000)` |
 | "Change the upload limit" | `app.py:34` | `25` to `10` (MB) |

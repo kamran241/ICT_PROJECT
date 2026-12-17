@@ -7,7 +7,6 @@ This file is RAG step 4 ("Answer"):
 """
 
 import os  # Reads settings from the environment, such as the secret Groq API key.
-from typing import Any  # Only used in the type hints ("Any" = any kind of value).
 
 from groq import APIError, Groq  # Groq: the online service that runs the AI model for us.
 
@@ -36,30 +35,28 @@ HISTORY_LIMIT = 6
 
 
 # question = what the user asked; chunks = the PDF pieces found by reterivial.py;
-# history = the earlier messages of this chat (or None for a new chat).
-def generate_answer(question: str, chunks: list[dict[str, Any]], history: list[dict[str, Any]] | None = None) -> str:
+# history = the earlier messages of this chat (an empty list for a new chat).
+def generate_answer(question, chunks, history):
     api_key = os.getenv("GROQ_API_KEY")  # Read the secret key from the .env file.
     # No key, or the placeholder text was never replaced: stop with a clear message.
     if not api_key or api_key == "paste_your_groq_key_here":
         raise LLMConfigurationError("Set a valid GROQ_API_KEY in the project .env file.")
 
-    # Build the context: every chunk with a small label saying which file and page it came from,
-    # for example "[Source: notes.pdf, page 3]" followed by the chunk text.
-    # "\n\n".join(...) puts an empty line between the chunks.
-    context = "\n\n".join(
-        (
-            f"[Source: {chunk['metadata'].get('source', 'unknown')}, "
-            f"page {chunk['metadata'].get('page', 'unknown')}]\n{chunk['text']}"
-        )
-        for chunk in chunks
-    ) or "(No relevant passages were found in the uploaded PDFs.)"  # Used when no chunk was found.
+    # Build the context: all the chunks in one text. Each chunk gets a label with its file and page,
+    # for example "[Source: notes.pdf, page 3]", so the AI can mention the page.
+    context = ""
+    for chunk in chunks:
+        source = chunk["metadata"]["source"]  # The file name.
+        page = chunk["metadata"]["page"]  # The page number.
+        context += f"[Source: {source}, page {page}]\n{chunk['text']}\n\n"  # "\n" = start a new line.
+    if not chunks:  # No chunk was close enough to the question: tell the AI that.
+        context = "(No relevant passages were found in the uploaded PDFs.)"
 
     # The list of messages sent to the AI. It always starts with our rules.
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     # Add the last 6 messages of the chat, so the AI understands follow-ups like "explain more".
-    for message in (history or [])[-HISTORY_LIMIT:]:  # Only the latest few, to keep requests small.
-        if message["role"] in ("user", "assistant"):  # Only questions and answers, nothing else.
-            messages.append({"role": message["role"], "content": message["content"]})
+    for message in history[-HISTORY_LIMIT:]:  # [-6:] = only the last 6, to keep requests small.
+        messages.append({"role": message["role"], "content": message["content"]})
     # Finally add the new question together with the PDF context.
     messages.append({"role": "user", "content": f"Question:\n{question}\n\nDocument context:\n{context}"})
 

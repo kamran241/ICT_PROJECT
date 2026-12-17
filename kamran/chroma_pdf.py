@@ -2,7 +2,7 @@
 
 This file is RAG steps 1 and 2 ("Cut" and "Save"):
   1. Read the text of every page of the PDF.
-  2. Cut that text into small pieces ("chunks") of about 800 characters.
+  2. Cut that text into small pieces ("chunks") of 140 words.
   3. Turn every chunk into a list of numbers ("embedding") that describes its meaning.
   4. Save the chunks, their numbers and their page numbers in ChromaDB (our database).
 """
@@ -32,45 +32,32 @@ collection = chromadb.PersistentClient(path=str(CHROMA_PATH)).get_or_create_coll
 
 def extract_pdf_text(pdf_path):
     """Return [{"text", "page_number"}] for every page that has text."""
-    # Open the PDF. "with" makes sure the file is closed again at the end.
+    pages = []  # Start with an empty list.
+
+    # Open the PDF. "with" closes the file again at the end.
     with pymupdf.open(pdf_path) as pdf:
-        # Build a list with one small dictionary per page: its text and its page number.
-        return [
-            {"text": page.get_text(), "page_number": number}  # get_text() reads all text on the page.
-            for number, page in enumerate(pdf, start=1)  # Go through the pages, counting from 1 (not 0).
-            if page.get_text().strip()  # Skip empty pages (for example a scanned photo with no text).
-        ]
+        # Take the pages one by one, counting from 1.
+        for number, page in enumerate(pdf, start=1):
+            text = page.get_text()  # Read all the text on this page.
+
+            # Save the page only if it has text (skip empty pages).
+            if text.strip():
+                pages.append({"text": text, "page_number": number})
+
+    return pages  # Give back the full list.
 
 
-def split_text_into_chunks(text, chunk_size=800, overlap=150):
-    """Split text into ~800-character chunks that end at a sentence or word and overlap a little."""
-    # PDFs break lines in the middle of sentences. split() cuts the text at every space or line break,
-    # and " ".join(...) glues the words back together with single spaces: one long, clean line.
-    text = " ".join(text.split())
+def split_text_into_chunks(text, chunk_size=140, overlap=25):
+    """Split text into pieces of 140 words. Each piece shares 25 words with the next one."""
+    words = text.split()  # Turn the text into a list of words (this also removes line breaks).
     chunks = []  # The finished pieces go in this list.
-    start = 0  # Where the current piece begins (a position in the text).
-    while start < len(text):  # Keep going until we reach the end of the text.
-        # The piece ends 800 characters later, or at the end of the text if that comes first.
-        end = min(start + chunk_size, len(text))
-        if end < len(text):  # Not the last chunk: never cut mid-word.
-            # Look backwards from "end" for the last ". " (the end of a sentence).
-            cut = text.rfind(". ", start, end)
-            # If the sentence end is in the first half, the piece would be too short:
-            # cut at the last space instead (the end of a word).
-            if cut <= start + chunk_size // 2:
-                cut = text.rfind(" ", start, end)
-            if cut > start:  # Only use the cut if we found one inside this piece.
-                end = cut + 1  # +1 keeps the full stop (or space) in this piece.
-        chunks.append(text[start:end].strip())  # Save the piece, without spaces at its ends.
-        if end >= len(text):  # That was the last piece: stop.
-            break
-        # The next piece starts 150 characters BEFORE this one ended (the "overlap"),
-        # so a sentence cut between two pieces is still complete in one of them.
-        # max(..., start + 1) makes sure we always move forward and never loop forever.
-        next_start = max(end - overlap, start + 1)
-        space = text.find(" ", next_start, end)  # Start the next chunk at a whole word.
-        start = space + 1 if space != -1 else next_start  # -1 means "no space found".
-    return [chunk for chunk in chunks if chunk]  # Return the pieces, leaving out any empty ones.
+
+    # Move forward 115 words each time (140 - 25), so neighbouring pieces overlap by 25 words.
+    for start in range(0, len(words), chunk_size - overlap):
+        piece = words[start:start + chunk_size]  # Take the next 140 words.
+        chunks.append(" ".join(piece))  # Join the words back into normal text and save the piece.
+
+    return chunks  # Give back the full list.
 
 
 @lru_cache(maxsize=1)  # Load the model only the first time; after that, reuse it (loading is slow).
@@ -115,10 +102,11 @@ def process_pdf(pdf_path):
 
 
 # Quick self-check, run with: python -m kamran.chroma_pdf
-# It cuts a test text and checks that no piece is longer than 800 characters
-# and that every piece (except the last) ends at the end of a sentence.
+# It cuts a test text of 300 words and checks the size of the pieces and the overlap.
 if __name__ == "__main__":
-    text = "One two three. " * 200  # A test text: the same sentence 200 times.
-    parts = split_text_into_chunks(text)
-    assert all(len(p) <= 800 for p in parts) and all(p.endswith(".") for p in parts[:-1])
+    words = [f"word{i}" for i in range(300)]  # A test text: word0 word1 word2 ...
+    parts = [chunk.split() for chunk in split_text_into_chunks(" ".join(words))]
+    assert all(len(part) <= 140 for part in parts)  # No piece is longer than 140 words.
+    assert parts[0][-25:] == parts[1][:25]  # The last 25 words come back in the next piece.
+    assert parts[-1][-1] == words[-1]  # The end of the text is not lost.
     print("chunking OK,", len(parts), "chunks")

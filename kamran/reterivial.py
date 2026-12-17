@@ -6,8 +6,6 @@ This file is RAG step 3 ("Find"):
   3. Throw away chunks that are too far away (they are about something else).
 """
 
-from typing import Any  # Only used in the type hints below ("Any" = any kind of value).
-
 # Reuse the database collection and the "text to numbers" function from chroma_pdf.py.
 from kamran.chroma_pdf import collection, generate_embeddings
 
@@ -17,9 +15,8 @@ from kamran.chroma_pdf import collection, generate_embeddings
 MAX_DISTANCE = 0.85
 
 
-# query_text = the user's question; top_k = how many chunks to return (5 by default);
-# "-> list[dict[str, Any]]" means: this function returns a list of dictionaries.
-def retrieve_top_k(query_text: str, top_k: int = 5, max_distance: float = MAX_DISTANCE) -> list[dict[str, Any]]:
+# query_text = the user's question; top_k = how many chunks to return (5 by default).
+def retrieve_top_k(query_text, top_k=5):
     """Return the closest stored PDF chunks that are relevant enough; lower distances are closer."""
     # app.py has already checked that the question is not empty, so we do not check it again here.
 
@@ -27,26 +24,24 @@ def retrieve_top_k(query_text: str, top_k: int = 5, max_distance: float = MAX_DI
     if collection_size == 0:  # No PDF uploaded yet: nothing to find, return an empty list.
         return []
 
-    # Turn the question into its list of numbers. We send a list with one question,
-    # so we take the first (and only) result with [0].
-    query_embedding = generate_embeddings([query_text])[0]
+    # Turn the question into its list of numbers, with the same model as the chunks.
+    question_numbers = generate_embeddings([query_text])
     # Ask ChromaDB for the closest chunks.
     results = collection.query(
-        query_embeddings=[query_embedding],  # The question's numbers.
+        query_embeddings=question_numbers,  # The question's numbers.
         n_results=min(top_k, collection_size),  # Never ask for more chunks than exist.
         include=["documents", "metadatas", "distances"],  # We want the text, the page info and the distance.
     )
 
-    # ChromaDB answers with lists inside lists (one inner list per question). We sent one question,
-    # so we take [0]. "or [[]]" protects us if a list is missing: then we get an empty list.
-    documents = (results.get("documents") or [[]])[0]  # The chunk texts.
-    metadatas = (results.get("metadatas") or [[]])[0]  # File name and page of each chunk.
-    distances = (results.get("distances") or [[]])[0]  # How far each chunk is from the question.
+    # ChromaDB can answer many questions at once. We asked only one, so we take the first result: [0].
+    texts = results["documents"][0]  # The chunk texts.
+    metadatas = results["metadatas"][0]  # File name and page of each chunk.
+    distances = results["distances"][0]  # How far each chunk is from the question.
 
+    matches = []  # The good chunks go in this list.
     # zip() walks through the three lists together, one chunk at a time.
-    # We keep only the chunks that are close enough (distance not above 0.85).
-    return [
-        {"text": text, "metadata": metadata or {}, "distance": distance}
-        for text, metadata, distance in zip(documents, metadatas, distances)
-        if distance <= max_distance
-    ]
+    for text, metadata, distance in zip(texts, metadatas, distances):
+        if distance <= MAX_DISTANCE:  # Keep the chunk only if it is close enough.
+            matches.append({"text": text, "metadata": metadata, "distance": distance})
+
+    return matches  # Give back the chunks, closest first.

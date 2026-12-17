@@ -4,7 +4,7 @@ This speech follows the 20 slides in SmartBot.pptx. Words in *italics* are thing
 
 | Speaker | Slides | Speaking time |
 |---|---|---|
-| Kamran | 1 to 9, and the last line of 20 | about 5 minutes |
+| Kamran | 1 to 9, and the last line of 20 | about 5.5 minutes |
 | Roshni | 1, 10 to 12, and 20 | about 2.5 minutes |
 | Emman | 1, and 13 to 16 | about 2 minutes |
 | Waiz | 1, and 17 to 19 | about 2 minutes |
@@ -17,15 +17,25 @@ The times are for a calm speed of about 125 words a minute. Time yourselves once
 
 ### Slide 1: SmartBot
 
-*All four stand together. Kamran waits for silence, looks at the class, then starts.*
+*All four stand together. Kamran steps forward, looks at the class and waits three seconds.*
 
-**Kamran:** Good morning, respected teacher and dear friends. Imagine it is the night before an exam. You have a PDF of 100 pages, and you need one answer from it. What do you do? Today we want to show you a better way. This is SmartBot, a chatbot that reads your PDF and answers your questions. I am Kamran, and I built the brain, the part that finds the answer.
+**Kamran:** One hundred pages. *Pause.* Twenty-four hours in a day. *Pause.* And you need just one answer.
 
-**Roshni:** I am Roshni. I built the ears, so you can ask your question by talking.
+Do you read all one hundred pages? Or do you ask an AI, and hope it is not guessing?
 
-**Emman:** I am Emman. I built the voice, so SmartBot can read the answer to you.
+We chose a third way. *Pause.* We made the AI open the document first.
 
-**Waiz:** And I am Waiz. I built Study Rescue, which makes a study plan and helps you practise before an exam.
+It searches your PDF. It picks out the pieces that matter. Only then does it answer, and it shows you the page.
+
+This is called RAG: Retrieval Augmented Generation. Retrieval: find the right pieces. Augmented: give those pieces to the AI. Generation: the AI writes the answer. In four words: find first, then answer.
+
+Good morning, respected teacher and dear friends. This is SmartBot, and RAG is its brain. I am Kamran, and I built that brain.
+
+**Roshni:** I am Roshni. I gave it ears, so it can hear your question.
+
+**Emman:** I am Emman. I gave it a voice, so it can speak the answer.
+
+**Waiz:** And I am Waiz. I built Study Rescue, which turns your material into a study plan.
 
 *Roshni, Emman and Waiz step back. Kamran stays in front.*
 
@@ -41,7 +51,7 @@ The times are for a calm speed of about 125 words a minute. Time yourselves once
 
 ### Slide 4: RAG means: find first, then answer
 
-**Kamran:** The answer is a method called RAG. It stands for Retrieval Augmented Generation, but the idea is simple. Think about two exams. A normal AI is like a closed-book exam. It answers from memory, and if it does not remember, it may guess. RAG is like an open-book exam. It first opens your PDF, finds the right part, and then answers. So please remember just one line: find first, then answer.
+**Kamran:** It does it with RAG, the method I named at the start. Think of it like this. A normal AI takes a closed-book test. It answers from memory, and if it does not remember, it may guess. RAG takes an open-book test. It opens your PDF, finds the right part, and then answers. Find first, then answer.
 
 ### Slide 5: How RAG works in 4 steps
 
@@ -129,7 +139,7 @@ The times are for a calm speed of about 125 words a minute. Time yourselves once
 
 ### Slide 20: Thank you! Any questions?
 
-**Roshni:** So let us go back to the night before the exam. You still have 100 pages. But now you can ask a question, with your voice or your keyboard. You get an answer from your own document, with the page number. You can listen to it, and you can make a plan for the days you have left. Remember our one line: *pause* find first, then answer. Now let us show you SmartBot working.
+**Roshni:** So let us go back to those one hundred pages. You still need just one answer. But now you can ask a question, with your voice or your keyboard. You get an answer from your own document, with the page number. You can listen to it, and you can make a plan for the days you have left. Remember our one line: *pause* find first, then answer. Now let us show you SmartBot working.
 
 *Do the live demo below. Then go back to slide 20.*
 

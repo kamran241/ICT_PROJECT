@@ -298,7 +298,7 @@ results = collection.query(
                     <h2>7. PDF indexing functions</h2>
                     <p class="file-label">File: <code>kamran/chroma_pdf.py</code></p>
                     <div class="function"><h3><code>extract_pdf_text(pdf_path)</code></h3><p>Opens the PDF with PyMuPDF (<code>fitz</code>), loops through pages, extracts each page with <code>page.get_text()</code>, skips blank pages, and returns dictionaries containing page text and a one-based page number.</p></div>
-                    <div class="function"><h3><code>split_text_into_chunks(text, chunk_size=500, overlap=50)</code></h3><p>Creates character-based text windows of 500 characters by default. Each next window advances by <code>500 - 50 = 450</code> characters, preserving 50 overlapping characters to reduce context loss at boundaries. Blank chunks are discarded. Chunking happens within each page, so each chunk retains that page's citation.</p></div>
+                    <div class="function"><h3><code>split_text_into_chunks(text, chunk_size=140, overlap=25)</code></h3><p>Splits the text into words and creates pieces of 140 words by default. Each next piece starts <code>140 - 25 = 115</code> words later, so neighbouring pieces share 25 words to reduce context loss at boundaries. Chunking happens within each page, so each chunk retains that page's citation.</p></div>
                     <div class="function"><h3><code>_get_embedding_model(model_name)</code></h3><p>Loads and returns a <code>SentenceTransformer</code>; an LRU cache with one slot keeps the model instance reusable. It is an internal helper, indicated by the leading underscore.</p></div>
                     <div class="function"><h3><code>generate_embeddings(chunks, model_name="all-MiniLM-L6-v2")</code></h3><p>Gets the cached model, calls <code>encode()</code> on the supplied strings, and converts the resulting numeric array to Python lists for ChromaDB. It is shared by both indexing and query retrieval.</p></div>
                     <div class="function"><h3><code>store_in_chromadb(chunks, embeddings, pdf_path, pages)</code></h3><p>Gets the basename for source metadata, computes a SHA-256 hash from the PDF's bytes, makes one ID and one source/page metadata record per chunk, then calls <code>collection.upsert()</code> with the IDs, documents, embeddings, and metadata.</p></div>
@@ -310,7 +310,7 @@ results = collection.query(
                     <p class="file-label">Files: <code>kamran/reterivial.py</code> and <code>kamran/llm.py</code></p>
                     <div class="function"><h3><code>retrieve_top_k(query_text, top_k=5)</code></h3><p>Checks collection size; returns <code>[]</code> if empty; embeds the query; runs ChromaDB's vector query with document, metadata, and distance fields; then zips those values into a list of match dictionaries. It requests no more records than the collection contains.</p></div>
                     <div class="function"><h3><code>LLMConfigurationError</code> and <code>LLMRequestError</code></h3><p>Small, distinct exception types: the first represents a missing/placeholder Groq API key; the second represents a failed Groq call or an empty model response. The Flask route maps these to explicit HTTP errors.</p></div>
-                    <div class="function"><h3><code>generate_answer(question, chunks)</code></h3><p>Reads <code>GROQ_API_KEY</code>, creates source-labelled context from the retrieved chunks, constructs the Groq client, and calls <code>chat.completions.create()</code> with the selected model and system/user messages. It wraps Groq API errors as <code>LLMRequestError</code>, rejects empty output, and returns trimmed answer text.</p></div>
+                    <div class="function"><h3><code>generate_answer(question, chunks, history)</code></h3><p>Reads <code>GROQ_API_KEY</code>, creates source-labelled context from the retrieved chunks, constructs the Groq client, and calls <code>chat.completions.create()</code> with the selected model and system/user messages. It wraps Groq API errors as <code>LLMRequestError</code>, rejects empty output, and returns trimmed answer text.</p></div>
                 </section>
 
                 <section id="speech-functions">
@@ -394,7 +394,7 @@ results = collection.query(
                     <h2>13. Current limits and implementation notes</h2>
                     <ul>
                         <li>PDF extraction uses selectable text. Scanned/image-only pages need OCR, which is not included.</li>
-                        <li>Chunking is character-based, not token-aware; the defaults are 500 characters with 50 characters of overlap.</li>
+                        <li>Chunking is word-based, not token-aware; the defaults are 140 words with 25 words of overlap.</li>
                         <li>Search uses nearest chunks without a minimum distance cutoff, so a weak match can still be returned.</li>
                         <li>Updating a PDF with different bytes creates IDs for the new version but does not automatically delete old-version chunks.</li>
                         <li>ChromaDB is local persistent storage by default. Ensure its directory survives restarts in a deployed environment.</li>

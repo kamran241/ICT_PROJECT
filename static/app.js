@@ -224,6 +224,39 @@ pdfFile.onchange = async () => {
 const micButton = document.getElementById("mic-button"); // the microphone button
 let recorder = null; // the browser's voice recorder, null when not recording
 let pieces = []; // the recorded sound arrives in small pieces
+const micStatus = document.getElementById("mic-status"); // the line above the question box
+const micText = document.getElementById("mic-text"); // its message
+const micTime = document.getElementById("mic-time"); // its timer
+
+// Measure how loud the voice is 10 times a second and show it, so you can see that the mic works.
+// Gives back a function that stops the measuring.
+function showVoice(microphone) {
+    const audio = new AudioContext(); // the browser's sound tools
+    const meter = audio.createAnalyser(); // a tool that lets us look at the sound
+    audio.createMediaStreamSource(microphone).connect(meter); // microphone -> meter
+    const sound = new Uint8Array(meter.fftSize); // the latest bit of sound goes in here
+    const startTime = Date.now();
+    let quiet = 15; // how long it has been quiet, in tenths of a second
+
+    const timer = setInterval(() => {
+        meter.getByteTimeDomainData(sound); // silence = 128, louder sound = further from 128
+        const loudness = (Math.max(...sound) - 128) / 128; // 0 = silent, 1 = very loud
+        micStatus.style.setProperty("--level", Math.min(loudness * 4, 1)); // move the bars
+        micTime.textContent = Math.floor((Date.now() - startTime) / 1000) + "s";
+
+        quiet = loudness > 0.04 ? 0 : quiet + 1; // 0.04 = real voice; raise it in a noisy room
+        if (quiet < 15) micText.textContent = "I can hear you... click Stop when you finish";
+        else if (quiet < 50) micText.textContent = "Listening... please speak";
+        else micText.textContent = "I cannot hear you. Speak louder or check your microphone";
+    }, 100);
+
+    return () => {
+        clearInterval(timer); // stop measuring
+        audio.close();
+        micStatus.style.setProperty("--level", 0); // bars go flat
+        micTime.textContent = "";
+    };
+}
 
 micButton.onclick = async () => {
     // Second click: stop recording (the "onstop" code below then runs)
@@ -239,32 +272,39 @@ micButton.onclick = async () => {
         alert("Please allow the microphone to speak your question.");
         return;
     }
+    const stopShowingVoice = showVoice(microphone); // start the moving bars
+    micStatus.hidden = false; // show the line above the question box
     recorder = new MediaRecorder(microphone); // the browser's built-in recorder
     pieces = []; // start with no sound
     recorder.ondataavailable = (event) => pieces.push(event.data); // keep every piece of sound
     // Runs after recording stops:
     recorder.onstop = () => {
         microphone.getTracks().forEach((track) => track.stop()); // turn the microphone off
+        stopShowingVoice(); // stop the moving bars
         recorder = null; // not recording any more
         micButton.classList.remove("recording"); // button goes back to normal colour
+        micButton.textContent = "🎤";
         // Glue the pieces into one sound file (.webm) and send it to the server.
         sendRecording(new Blob(pieces, { type: "audio/webm" }));
     };
     recorder.start(); // start recording
     micButton.classList.add("recording"); // button turns red
+    micButton.textContent = "Stop"; // so it is clear how to finish
 };
 
 // Send the recording to the server and put the words in the question box
 async function sendRecording(recording) {
     questionBox.value = "";
-    questionBox.placeholder = "Listening to your recording..."; // grey hint text while we wait
+    micText.textContent = "Turning your voice into text..."; // message while we wait
 
     const form = new FormData();
     form.append("audio", recording); // named "audio" (app.py reads this name)
     // The server turns the sound into words (app.py -> roshani_saeed/stt.py).
-    const { ok, data } = await post("/api/stt/", form);
+    // If the server cannot be reached, show a message instead of waiting forever.
+    const { ok, data } = await post("/api/stt/", form)
+        .catch(() => ({ ok: false, data: { error: "Could not reach the server." } }));
 
-    questionBox.placeholder = "Ask a question about your PDF..."; // normal hint text again
+    micStatus.hidden = true; // finished: hide the line again
     if (ok) {
         questionBox.value = data.text; // check the text, then press Send
         questionBox.focus(); // put the cursor in the box
